@@ -1,0 +1,256 @@
+// 渲染層：依狀態重繪主畫面與各覆蓋頁。不處理事件（由 app.js 負責）。
+import { S, activeAccount, activeTeamSet, selectedTeam, ownedLevel } from './state.js';
+import { D, getChar, iconUrl } from './data.js';
+import { applyFilter } from './filters.js';
+import { $, $$, el } from './dom.js';
+
+/** 僅電腦（精準指標）支援拖曳；手機橫式／觸控只支援點擊 */
+export const canDrag = () => matchMedia('(hover: hover) and (pointer: fine)').matches;
+const cloneTpl = (id) => $(id).content.firstElementChild.cloneNode(true);
+
+// ───── 共用小元件 ─────
+function elementBadge(name) {
+  if (!name) return null;
+  const e = D.elByName.get(name);
+  const b = el('span', { class: 'el', dataset: { element: name } });
+  if (e?.color) b.style.setProperty('--el', e.color);
+  const fallback = () => { b.classList.remove('has-icon'); b.replaceChildren(name.slice(0, 1)); };
+  if (e?.icon) {
+    b.classList.add('has-icon');
+    const img = el('img', { alt: name, draggable: false });
+    img.addEventListener('error', fallback, { once: true });
+    img.src = iconUrl(e.icon);
+    b.append(img);
+  } else b.textContent = name.slice(0, 1);
+  return b;
+}
+
+function bindImg(img, host, ch) {
+  img.alt = ch.name;
+  host.dataset.name = ch.name;
+  if (!ch.icon) { host.classList.add('is-missing-img'); return; }
+  img.addEventListener('error', () => host.classList.add('is-missing-img'), { once: true });
+  img.src = iconUrl(ch.icon);
+}
+
+function setBadge(host, element) {
+  const old = $('.el', host);
+  const b = elementBadge(element);
+  if (b) old ? old.replaceWith(b) : host.append(b); else old?.remove();
+}
+
+export function fillSlot(slot, id, drag = false) {
+  slot.className = 'slot';
+  slot.replaceChildren();
+  slot.removeAttribute('title');
+  slot.draggable = false;
+  if (id == null) return;
+  const ch = getChar(id);
+  if (ch.na) { // 已不在 characters.json：保留紀錄並標示 N/A
+    slot.classList.add('is-na');
+    slot.textContent = 'N/A';
+    slot.title = `角色 ID ${id} 已不在資料庫中`;
+  } else {
+    slot.classList.add('is-filled');
+    if (ownedLevel(id) === null) slot.classList.add('is-unowned');
+    const img = el('img', { class: 'char-img', draggable: false });
+    bindImg(img, slot, ch);
+    slot.append(img);
+    setBadge(slot, ch.element);
+    slot.title = ch.name;
+  }
+  slot.draggable = drag;
+}
+
+// ───── 主畫面 ─────
+export function renderHeader() {
+  const a = activeAccount();
+  const edit = S.ui.mode === 'edit';
+  $('#acc-name').textContent = a?.name || '尚未建立帳號';
+  $('#acc-meta').textContent = a ? `UID ${a.uid} | ${a.server || '—'}` : 'UID — | —';
+  const b = $('#btn-edit');
+  b.classList.toggle('is-active', edit);
+  b.setAttribute('aria-pressed', String(edit));
+  $('#btn-edit-label').textContent = edit ? '退出編輯隊伍' : '編輯隊伍';
+  $('#edit-hint').hidden = !edit;
+  document.body.classList.toggle('mode-edit', edit);
+  document.body.classList.toggle('mode-view', !edit);
+}
+
+export function renderPool() {
+  const list = applyFilter(D.chars, S.ui.filter);
+  const edit = S.ui.mode === 'edit';
+  const inTeam = new Set(selectedTeam()?.slots.filter((v) => v != null));
+  const drag = edit && canDrag();
+  const tpl = $('#tpl-char');
+  const frag = document.createDocumentFragment();
+  for (const ch of list) {
+    const n = tpl.content.firstElementChild.cloneNode(true);
+    const lvl = ownedLevel(ch.id);
+    n.dataset.id = ch.id;
+    n.title = ch.name;
+    n.setAttribute('aria-label', ch.name);
+    n.classList.toggle('is-owned', lvl !== null);
+    n.classList.toggle('in-team', edit && inTeam.has(ch.id));
+    $('.char-eid', n).textContent = lvl ?? 0; // 未持有顯示 0
+    n.draggable = drag;
+    bindImg($('.char-img', n), n, ch);
+    setBadge(n, ch.element);
+    frag.append(n);
+  }
+  $('#char-grid').replaceChildren(frag);
+  const empty = $('#pool-empty');
+  empty.hidden = list.length > 0;
+  empty.textContent = D.chars.length ? '沒有符合條件的角色，請調整搜尋或篩選。' : '無法載入角色資料，請確認 data/characters.json。';
+}
+
+export function renderTeams() {
+  const set = activeTeamSet();
+  const box = $('#team-list');
+  if (!set) {
+    box.replaceChildren(el('p', { class: 'empty', textContent: '尚未啟用任何隊伍組合，請先到「管理隊伍組合」建立或啟用。' }));
+    return;
+  }
+  const edit = S.ui.mode === 'edit';
+  const drag = edit && canDrag();
+  const frag = document.createDocumentFragment();
+  for (const t of set.teams) {
+    const n = cloneTpl('#tpl-team');
+    n.dataset.teamId = t.id;
+    n.classList.toggle('is-selected', edit && t.id === S.ui.selectedTeamId);
+    $('.team-name', n).textContent = t.name;
+    $$('.slot', n).forEach((s, i) => fillSlot(s, t.slots[i], drag));
+    frag.append(n);
+  }
+  if (!set.teams.length) frag.append(el('p', { class: 'empty', textContent: '尚無隊伍，點擊下方「＋ 新增隊伍」。' }));
+  box.replaceChildren(frag);
+}
+
+export function renderAll() { renderHeader(); renderPool(); renderTeams(); }
+
+// ───── 篩選選單 ─────
+function updateSummary(box, key) {
+  const n = S.ui.filter[key].size;
+  $('summary', box).textContent = box.dataset.label + (n ? ` (${n})` : '');
+  box.classList.toggle('has-value', n > 0);
+}
+
+export function buildFilterMenus(onChange) {
+  for (const [sel, items, key] of [['#filter-path', D.paths, 'paths'], ['#filter-element', D.elements, 'elements']]) {
+    const box = $(sel);
+    $('[data-options]', box).replaceChildren(...items.map((it) => {
+      const cb = el('input', { type: 'checkbox', value: it.name });
+      cb.addEventListener('change', () => {
+        S.ui.filter[key][cb.checked ? 'add' : 'delete'](it.name);
+        updateSummary(box, key);
+        onChange();
+      });
+      const label = el('label', {}, cb);
+      if (it.icon) {
+        const img = el('img', { class: 'opt-icon', alt: '', draggable: false });
+        img.addEventListener('error', () => img.remove(), { once: true });
+        img.src = iconUrl(it.icon);
+        label.append(img);
+      }
+      label.append(el('span', { textContent: it.name }));
+      return label;
+    }));
+  }
+}
+
+// ───── 管理持有狀況 ─────
+export function updateRosterCard(card) {
+  const lvl = ownedLevel(Number(card.dataset.id));
+  card.classList.toggle('is-unowned', lvl === null);
+  $('.char', card).classList.toggle('is-owned', lvl !== null);
+  $('.step-label', card).textContent = lvl === null ? '未持有' : `星魂 ${lvl}`;
+  $('[data-action="eidolon-minus"]', card).disabled = lvl === null;
+  $('[data-action="eidolon-plus"]', card).disabled = lvl === 6;
+}
+
+export function renderRoster() {
+  const frag = document.createDocumentFragment();
+  for (const ch of D.chars) {
+    const n = cloneTpl('#tpl-roster-card');
+    n.dataset.id = ch.id;
+    $('.roster-name', n).textContent = ch.name;
+    bindImg($('.char-img', n), $('.char', n), ch);
+    setBadge($('.char', n), ch.element);
+    updateRosterCard(n);
+    frag.append(n);
+  }
+  if (!D.chars.length) frag.append(el('p', { class: 'empty', textContent: '無法載入角色資料，請確認 data/characters.json。' }));
+  $('#roster-grid').replaceChildren(frag);
+}
+
+// ───── 管理隊伍組合 ─────
+export function renderTeamSets() {
+  const a = activeAccount();
+  const frag = document.createDocumentFragment();
+  for (const ts of a.teamSets) {
+    const n = cloneTpl('#tpl-teamset');
+    const active = ts.id === a.activeTeamSetId;
+    n.dataset.id = ts.id;
+    n.classList.toggle('is-active', active);
+    $('.ts-name', n).textContent = ts.name;
+    $('.ts-rule', n).textContent = ts.allowDuplicate ? '可重複角色' : '不重複角色';
+    const ids = ts.teams.flatMap((t) => t.slots).filter((v) => v != null).slice(0, 8);
+    $('.ts-avatars', n).replaceChildren(...ids.map((id) => {
+      const ch = getChar(id);
+      if (ch.na || !ch.icon) return el('span', { class: 'ts-na', textContent: 'N/A', title: ch.na ? `角色 ID ${id} 已不在資料庫中` : ch.name });
+      const img = el('img', { alt: ch.name, title: ch.name, draggable: false });
+      img.addEventListener('error', () => img.replaceWith(el('span', { class: 'ts-na', textContent: ch.name.slice(0, 2), title: ch.name })), { once: true });
+      img.src = iconUrl(ch.icon);
+      return img;
+    }));
+    const btn = $('.ts-activate', n);
+    btn.textContent = active ? '組合啟用中' : '啟用組合';
+    btn.setAttribute('aria-pressed', String(active));
+    frag.append(n);
+  }
+  if (!a.teamSets.length) frag.append(el('p', { class: 'empty', textContent: '尚無隊伍組合，請點擊下方按鈕建立。' }));
+  $('#teamset-list').replaceChildren(frag);
+}
+
+// ───── 管理帳號 ─────
+export function renderAccounts() {
+  const frag = document.createDocumentFragment();
+  for (const uid of Object.keys(S.db.accounts).sort()) { // 依 UID 分組
+    const a = S.db.accounts[uid];
+    const g = cloneTpl('#tpl-account-group');
+    $('.acc-group-title', g).textContent = `UID: ${uid}`;
+    const r = cloneTpl('#tpl-account-row');
+    const active = uid === S.db.activeUid;
+    r.dataset.uid = uid;
+    r.classList.toggle('is-active', active);
+    $('input', r).checked = S.ui.exportSel.has(uid);
+    $('.acc-name', r).textContent = a.name;
+    $('.acc-uid', r).textContent = `UID: ${a.uid}`;
+    $('.acc-server', r).textContent = a.server || '—';
+    const btn = $('.acc-activate', r);
+    btn.textContent = active ? '帳號啟用中' : '啟用帳號';
+    btn.setAttribute('aria-pressed', String(active));
+    $('.acc-group-rows', g).append(r);
+    frag.append(g);
+  }
+  $('#account-list').replaceChildren(frag);
+}
+
+// ───── 隊伍詳細資訊 ─────
+export const detailTeam = () => activeTeamSet()?.teams.find((t) => t.id === S.ui.detailTeamId) ?? null;
+
+export function renderDetailSlots() {
+  const t = detailTeam();
+  const box = $('#detail-slots');
+  box.replaceChildren(...[0, 1, 2, 3].map((i) => { const s = el('div', { class: 'slot' }); fillSlot(s, t?.slots[i]); return s; }));
+}
+
+/** 回傳 false 表示找不到隊伍（呼叫端應關閉覆蓋頁） */
+export function renderDetail() {
+  const t = detailTeam();
+  if (!t) return false;
+  $('#detail-name').value = t.name;
+  $('#detail-note').value = t.note;
+  renderDetailSlots();
+  return true;
+}
