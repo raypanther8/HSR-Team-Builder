@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#070d26">
+  <title>HSR Team Builder｜星鐵編隊器</title>
+  <!-- 相對路徑：GitHub Pages 根目錄或子路徑皆可運作 -->
+  <link rel="stylesheet" href="./css/style.css">
+</head>
+<body class="mode-view">
+
+<!-- ═════════ 主畫面（檢視模式 / 編輯隊伍模式共用） ═════════ -->
+<div id="app" class="app">
+
+  <header class="topbar">
+    <nav class="topbar-actions" aria-label="功能">
+      <button type="button" class="btn btn-nav" data-action="open-roster">管理持有狀況</button>
+      <button type="button" class="btn btn-nav" id="btn-edit" data-action="toggle-edit" aria-pressed="false">
+        <span id="btn-edit-label">編輯隊伍</span>
+      </button>
+      <button type="button" class="btn btn-nav" data-action="open-teamsets">管理隊伍組合</button>
+    </nav>
+
+    <button type="button" class="account-info" id="account-info" data-action="open-accounts" aria-label="管理帳號">
+      <span class="account-name" id="acc-name">尚未建立帳號</span>
+      <span class="account-meta" id="acc-meta">UID — | —</span>
+    </button>
+  </header>
+
+  <main class="main">
+    <!-- 左：角色池 -->
+    <section class="pane pool" aria-label="角色池">
+      <div class="filters">
+        <input type="search" id="filter-text" class="field" placeholder="文字搜尋" autocomplete="off">
+        <details class="ms" id="filter-path" data-label="命途">
+          <summary>命途</summary>
+          <div class="ms-menu" data-options></div>
+        </details>
+        <details class="ms" id="filter-element" data-label="屬性">
+          <summary>屬性</summary>
+          <div class="ms-menu" data-options></div>
+        </details>
+      </div>
+      <div class="pool-scroll">
+        <div id="char-grid" class="char-grid"></div>
+        <p id="pool-empty" class="empty" hidden>沒有符合條件的角色，請調整搜尋或篩選。</p>
+      </div>
+    </section>
+
+    <!-- 右：隊伍編制區 -->
+    <section class="pane teams" aria-label="隊伍編制">
+      <p id="edit-hint" class="edit-hint" hidden>編輯隊伍中：先點選一支隊伍，再點擊角色加入或移除。</p>
+      <div class="teams-scroll" id="team-list"></div>
+      <button type="button" class="team-add" id="btn-add-team">＋ 新增隊伍</button>
+    </section>
+  </main>
+</div>
+
+<!-- ═════════ 全頁覆蓋頁（左上角皆有返回） ═════════ -->
+
+<!-- 管理持有狀況 -->
+<section class="overlay" id="ov-roster" hidden aria-label="管理持有狀況">
+  <div class="overlay-frame">
+    <header class="overlay-head">
+      <button type="button" class="btn btn-back" data-action="back">‹ 返回</button>
+      <h2>管理持有狀況</h2>
+    </header>
+    <div class="overlay-body">
+      <div id="roster-grid" class="roster-grid"></div>
+    </div>
+  </div>
+</section>
+
+<!-- 管理隊伍組合 -->
+<section class="overlay" id="ov-teamsets" hidden aria-label="管理隊伍組合">
+  <div class="overlay-frame">
+    <header class="overlay-head">
+      <button type="button" class="btn btn-back" data-action="back">‹ 返回</button>
+      <h2>管理隊伍組合</h2>
+    </header>
+    <div class="overlay-body">
+      <div id="teamset-list" class="teamset-list"></div>
+      <button type="button" class="team-add" id="btn-add-teamset">＋ 建立新隊伍組合</button>
+    </div>
+  </div>
+</section>
+
+<!-- 管理帳號 -->
+<section class="overlay" id="ov-accounts" hidden aria-label="管理帳號">
+  <div class="overlay-frame">
+    <header class="overlay-head">
+      <button type="button" class="btn btn-back" data-action="back">‹ 返回</button>
+      <h2>管理帳號</h2>
+    </header>
+    <div class="overlay-body">
+      <div id="account-list" class="account-list"></div>
+    </div>
+    <footer class="overlay-foot">
+      <button type="button" class="btn btn-gold" id="btn-export">匯出選取帳號</button>
+      <button type="button" class="btn btn-blue" id="btn-import">匯入 JSON</button>
+      <button type="button" class="btn" id="btn-add-account">新增帳號</button>
+    </footer>
+  </div>
+</section>
+
+<!-- 隊伍詳細資訊 -->
+<section class="overlay" id="ov-detail" hidden aria-label="隊伍詳細資訊">
+  <div class="overlay-frame">
+    <header class="overlay-head">
+      <button type="button" class="btn btn-back" data-action="back">‹ 返回</button>
+      <h2>隊伍詳細資訊</h2>
+    </header>
+    <div class="overlay-body">
+      <div class="detail-form">
+        <div class="detail-slots" id="detail-slots" aria-label="目前隊伍"></div>
+        <label class="field-group">
+          <span>隊伍名稱</span>
+          <input type="text" id="detail-name" class="field" maxlength="40" autocomplete="off">
+        </label>
+        <label class="field-group">
+          <span>說明文字</span>
+          <textarea id="detail-note" class="field" rows="5" maxlength="500"></textarea>
+        </label>
+        <div class="detail-actions">
+          <button type="button" class="btn" id="btn-clear-team">清空隊伍</button>
+          <button type="button" class="btn btn-danger" id="btn-delete-team">刪除隊伍</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═════════ 共用元件 ═════════ -->
+
+<!-- 通用對話框：JS 填入 title / body / actions -->
+<dialog id="modal" class="modal">
+  <form method="dialog" id="modal-form">
+    <h3 id="modal-title"></h3>
+    <div id="modal-body" class="modal-body"></div>
+    <div id="modal-actions" class="modal-actions"></div>
+  </form>
+</dialog>
+
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+<input type="file" id="import-file" accept="application/json,.json" multiple hidden>
+
+<!-- 手機直式阻擋 -->
+<div id="rotate-mask" class="rotate-mask" role="alert">
+  <div class="rotate-card">
+    <div class="rotate-phone" aria-hidden="true"></div>
+    <h2>請將手機轉為橫式</h2>
+    <p>編隊器需要橫向畫面才能操作。</p>
+  </div>
+</div>
+
+<!-- ═════════ 渲染模板（JS 以 cloneNode 使用；class 名稱即樣式契約） ═════════ -->
+
+<template id="tpl-char">
+  <button type="button" class="char" draggable="true">
+    <img class="char-img" alt="" loading="lazy" draggable="false">
+    <span class="el"></span>
+    <span class="char-eid">0</span>
+  </button>
+</template>
+
+<template id="tpl-team">
+  <article class="team">
+    <h3 class="team-name"></h3>
+    <div class="team-slots">
+      <div class="slot" data-index="0"></div>
+      <div class="slot" data-index="1"></div>
+      <div class="slot" data-index="2"></div>
+      <div class="slot" data-index="3"></div>
+    </div>
+    <button type="button" class="btn btn-sm team-detail" data-action="team-detail">詳細資訊</button>
+  </article>
+</template>
+
+<template id="tpl-roster-card">
+  <article class="roster-card">
+    <div class="roster-who">
+      <div class="char char-static">
+        <img class="char-img" alt="" loading="lazy">
+        <span class="el"></span>
+      </div>
+      <span class="roster-name"></span>
+    </div>
+    <div class="stepper">
+      <button type="button" class="step-btn" data-action="eidolon-minus" aria-label="降低星魂">−</button>
+      <output class="step-label">未持有</output>
+      <button type="button" class="step-btn" data-action="eidolon-plus" aria-label="提高星魂">+</button>
+    </div>
+  </article>
+</template>
+
+<template id="tpl-teamset">
+  <article class="ts-row">
+    <div class="ts-main">
+      <div class="ts-title">
+        <h3 class="ts-name"></h3>
+        <span class="ts-avatars"></span>
+      </div>
+      <span class="badge ts-rule"></span>
+    </div>
+    <div class="ts-tools">
+      <button type="button" class="btn-text" data-action="ts-rename">✎ 編輯名稱</button>
+      <button type="button" class="btn-text" data-action="ts-delete">✕ 刪除</button>
+    </div>
+    <button type="button" class="btn btn-pill ts-activate" data-action="ts-activate">啟用組合</button>
+  </article>
+</template>
+
+<template id="tpl-account-group">
+  <section class="acc-group">
+    <h3 class="acc-group-title"></h3>
+    <div class="acc-group-rows"></div>
+  </section>
+</template>
+
+<template id="tpl-account-row">
+  <div class="acc-row">
+    <label class="acc-check"><input type="checkbox" aria-label="選取匯出"></label>
+    <div class="acc-info">
+      <span class="acc-name"></span>
+      <span class="acc-uid"></span>
+      <span class="acc-server"></span>
+    </div>
+    <div class="acc-tools">
+      <button type="button" class="btn-text" data-action="acc-edit">✎ 編輯</button>
+      <button type="button" class="btn-text" data-action="acc-delete">✕ 刪除</button>
+    </div>
+    <button type="button" class="btn btn-pill acc-activate" data-action="acc-activate">啟用帳號</button>
+  </div>
+</template>
+
+<script type="module" src="./js/app.js"></script>
+</body>
+</html>
