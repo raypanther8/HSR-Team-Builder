@@ -1,0 +1,23 @@
+{
+  "_readme": "name 必須與 characters.json 的 element / path 欄位完全一致；icon 為相對於 icons/ 的路徑；陣列順序即篩選選單順序；color 僅在圖檔載入失敗時作為備援色塊。",
+  "elements": [
+    { "name": "物理", "key": "physical",  "icon": "elements/physical.png",  "color": "#8a909c" },
+    { "name": "火",   "key": "fire",      "icon": "elements/fire.png",      "color": "#e0523a" },
+    { "name": "冰",   "key": "ice",       "icon": "elements/ice.png",       "color": "#3fa9e0" },
+    { "name": "雷",   "key": "lightning", "icon": "elements/lightning.png", "color": "#a55be0" },
+    { "name": "風",   "key": "wind",      "icon": "elements/wind.png",      "color": "#2fb98f" },
+    { "name": "量子", "key": "quantum",   "icon": "elements/quantum.png",   "color": "#5a5fd6" },
+    { "name": "虛數", "key": "imaginary", "icon": "elements/imaginary.png", "color": "#cfae3c" }
+  ],
+  "paths": [
+    { "name": "毀滅", "key": "destruction",   "icon": "paths/destruction.png" },
+    { "name": "巡獵", "key": "hunt",          "icon": "paths/hunt.png" },
+    { "name": "智識", "key": "erudition",     "icon": "paths/erudition.png" },
+    { "name": "同諧", "key": "harmony",       "icon": "paths/harmony.png" },
+    { "name": "虛無", "key": "nihility",      "icon": "paths/nihility.png" },
+    { "name": "存護", "key": "preservation",  "icon": "paths/preservation.png" },
+    { "name": "豐饒", "key": "abundance",     "icon": "paths/abundance.png" },
+    { "name": "記憶", "key": "remembrance",   "icon": "paths/remembrance.png" },
+    { "name": "歡愉", "key": "elation",       "icon": "paths/elation.png" }
+  ]
+}
