@@ -287,9 +287,6 @@ function bindEvents() {
     const t = e.target.closest('.team');
     if (!t) return;
     S.ui.selectedTeamId = t.dataset.teamId;
-    const slot = e.target.closest('.slot'), team = findTeam(t.dataset.teamId);
-    const i = slot ? Number(slot.dataset.index) : -1;
-    if (team && i >= 0 && team.slots[i] != null) { T.removeSlot(team, i); persist(); } // 點擊隊伍中的角色＝移除
     V.renderTeams();
     V.renderPool();
   });
@@ -304,6 +301,7 @@ function bindEvents() {
     if (row) S.ui.exportSel[e.target.checked ? 'add' : 'delete'](row.dataset.uid);
   });
 
+  $('#filter-text').addEventListener('input', (e) => { S.ui.filter.text = e.target.value; V.renderPool(); });
   $$('details.ms').forEach((d) => d.addEventListener('toggle', () => { // 同時只開一個選單
     if (d.open) $$('details.ms[open]').forEach((o) => { if (o !== d) o.open = false; });
   }));
@@ -357,8 +355,7 @@ async function init() {
   ensureAccount();
   await loadData();
   if (D.errors.length) toast(`無法載入：${D.errors.join('、')}（請確認 data/ 資料夾，並以 HTTP 伺服器開啟）`);
-  V.buildFilterBar($('#pool-filters'), S.ui.filter, () => V.renderPool());
-  V.buildFilterBar($('#roster-filters'), S.ui.rosterFilter, () => V.renderRoster());
+  V.buildFilterMenus(() => V.renderPool());
   bindEvents();
   V.renderAll();
 }

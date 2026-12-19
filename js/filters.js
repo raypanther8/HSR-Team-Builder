@@ -10,16 +10,3 @@ export function applyFilter(chars, f, ownedLevel) {
     (!f.elements.size || f.elements.has(c.element)) &&
     (!f.owned.size || f.owned.has(ownedLevel(c.id) === null ? 'unowned' : 'owned')));
 }
-
-/** 顯示排序：持有者在前 → 依屬性順序（elements_and_paths.json）→ 同屬性依 characters.json 位置倒序 */
-export function sortChars(chars, ownedLevel, elementOrder) {
-  const pos = new Map(chars.map((c, i) => [c.id, i])); // chars 為依 characters.json 順序過濾後的清單
-  const rank = (c) => (elementOrder.has(c.element) ? elementOrder.get(c.element) : Infinity);
-  return [...chars].sort((a, b) => {
-    const oa = ownedLevel(a.id) === null ? 1 : 0, ob = ownedLevel(b.id) === null ? 1 : 0;
-    if (oa !== ob) return oa - ob;
-    const ra = rank(a), rb = rank(b);
-    if (ra !== rb) return ra < rb ? -1 : 1;
-    return pos.get(b.id) - pos.get(a.id);
-  });
-}
