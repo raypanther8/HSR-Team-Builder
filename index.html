@@ -31,21 +31,7 @@
   <main class="main">
     <!-- 左：角色池 -->
     <section class="pane pool" aria-label="角色池">
-      <div class="filters">
-        <input type="search" id="filter-text" class="field" placeholder="文字搜尋" autocomplete="off">
-        <details class="ms" id="filter-path" data-label="命途">
-          <summary>命途</summary>
-          <div class="ms-menu" data-options></div>
-        </details>
-        <details class="ms" id="filter-element" data-label="屬性">
-          <summary>屬性</summary>
-          <div class="ms-menu" data-options></div>
-        </details>
-        <details class="ms" id="filter-owned" data-label="持有狀況">
-          <summary>持有狀況</summary>
-          <div class="ms-menu" data-options></div>
-        </details>
-      </div>
+      <div class="filters" id="pool-filters"></div>
       <div class="pool-scroll">
         <div id="char-grid" class="char-grid"></div>
         <p id="pool-empty" class="empty" hidden>沒有符合條件的角色，請調整搜尋或篩選。</p>
@@ -54,7 +40,7 @@
 
     <!-- 右：隊伍編制區 -->
     <section class="pane teams" aria-label="隊伍編制">
-      <p id="edit-hint" class="edit-hint" hidden>編輯隊伍中：先點選一支隊伍，再點擊角色加入或移除。</p>
+      <p id="edit-hint" class="edit-hint" hidden>編輯隊伍中：先點選一支隊伍，再點擊左側角色加入或移除；點擊隊伍中的角色可直接移除。</p>
       <div class="teams-scroll" id="team-list"></div>
       <button type="button" class="team-add" id="btn-add-team">＋ 新增隊伍</button>
     </section>
@@ -70,6 +56,7 @@
       <button type="button" class="btn btn-back" data-action="back">‹ 返回</button>
       <h2>管理持有狀況</h2>
     </header>
+    <div class="filters roster-filters" id="roster-filters"></div>
     <div class="overlay-body">
       <div id="roster-grid" class="roster-grid"></div>
     </div>

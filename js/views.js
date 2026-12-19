@@ -1,7 +1,7 @@
 // 渲染層：依狀態重繪主畫面與各覆蓋頁。不處理事件（由 app.js 負責）。
 import { S, activeAccount, activeTeamSet, selectedTeam, ownedLevel } from './state.js';
 import { D, getChar, iconUrl } from './data.js';
-import { applyFilter } from './filters.js';
+import { applyFilter, sortChars } from './filters.js';
 import { $, $$, el } from './dom.js';
 
 /** 僅電腦（精準指標）支援拖曳；手機橫式／觸控只支援點擊 */
@@ -33,11 +33,27 @@ function bindImg(img, host, ch) {
   img.src = iconUrl(ch.icon);
 }
 
-function setBadge(host, element) {
-  const old = $('.el', host);
-  const b = elementBadge(element);
-  if (b) old ? old.replaceWith(b) : host.append(b); else old?.remove();
+function pathBadge(name) {
+  const p = D.pathByName.get(name);
+  if (!p?.icon) return null; // 無命途圖標：該區域留白
+  const img = el('img', { alt: name, draggable: false });
+  const b = el('span', { class: 'pth', title: name }, img);
+  img.addEventListener('error', () => b.remove(), { once: true });
+  img.src = iconUrl(p.icon);
+  return b;
 }
+
+/** 角色 icon 的角標：左上屬性、左下命途 */
+function setBadges(host, ch) {
+  $$(':scope > .el, :scope > .pth', host).forEach((n) => n.remove());
+  const e = elementBadge(ch.element), p = pathBadge(ch.path);
+  if (e) host.append(e);
+  if (p) host.append(p);
+}
+
+/** 篩選 + 排序（持有優先 → 屬性順序 → 同屬性依 characters.json 倒序） */
+const visibleChars = (filter) =>
+  sortChars(applyFilter(D.chars, filter, ownedLevel), ownedLevel, new Map(D.elements.map((e, i) => [e.name, i])));
 
 export function fillSlot(slot, id, drag = false) {
   slot.className = 'slot';
@@ -56,7 +72,7 @@ export function fillSlot(slot, id, drag = false) {
     const img = el('img', { class: 'char-img', draggable: false });
     bindImg(img, slot, ch);
     slot.append(img);
-    setBadge(slot, ch.element);
+    setBadges(slot, ch);
     slot.title = ch.name;
   }
   slot.draggable = drag;
@@ -78,7 +94,7 @@ export function renderHeader() {
 }
 
 export function renderPool() {
-  const list = applyFilter(D.chars, S.ui.filter, ownedLevel);
+  const list = visibleChars(S.ui.filter);
   const edit = S.ui.mode === 'edit';
   const inTeam = new Set(selectedTeam()?.slots.filter((v) => v != null));
   const drag = edit && canDrag();
@@ -95,7 +111,7 @@ export function renderPool() {
     $('.char-eid', n).textContent = lvl ?? 0; // 未持有顯示 0
     n.draggable = drag;
     bindImg($('.char-img', n), n, ch);
-    setBadge(n, ch.element);
+    setBadges(n, ch);
     frag.append(n);
   }
   $('#char-grid').replaceChildren(frag);
@@ -128,7 +144,7 @@ export function renderTeams() {
 
 export function renderAll() { renderHeader(); renderPool(); renderTeams(); }
 
-// ───── 篩選選單 ─────
+// ───── 篩選列（角色列表與管理持有狀況頁共用，各自獨立的篩選狀態） ─────
 const OWNED_ITEMS = [{ name: '持有', value: 'owned' }, { name: '未持有', value: 'unowned' }];
 
 function iconImg(it) {
@@ -139,8 +155,8 @@ function iconImg(it) {
 }
 
 /** 收合時的標題：標籤文字 + 已選項目的 icon（最多 4 個）；無 icon 或超過 4 項時補上數量 */
-function updateSummary(box, key, items) {
-  const picked = items.filter((it) => S.ui.filter[key].has(it.value ?? it.name));
+function updateSummary(box, filter, key, items) {
+  const picked = items.filter((it) => filter[key].has(it.value ?? it.name));
   const sum = el('span', { class: 'ms-sum' }, box.dataset.label);
   const withIcon = picked.filter((it) => it.icon);
   withIcon.slice(0, 4).forEach((it) => sum.append(iconImg(it)));
@@ -149,25 +165,30 @@ function updateSummary(box, key, items) {
   box.classList.toggle('has-value', picked.length > 0);
 }
 
-export function buildFilterMenus(onChange) {
-  const groups = [['#filter-path', D.paths, 'paths'], ['#filter-element', D.elements, 'elements'], ['#filter-owned', OWNED_ITEMS, 'owned']];
-  for (const [sel, items, key] of groups) {
-    const box = $(sel);
-    $('[data-options]', box).replaceChildren(...items.map((it) => {
+export function buildFilterBar(host, filter, onChange) {
+  const text = el('input', { class: 'field', type: 'search', placeholder: '文字搜尋', autocomplete: 'off' });
+  text.setAttribute('aria-label', '文字搜尋');
+  text.addEventListener('input', () => { filter.text = text.value; onChange(); });
+  const groups = [['命途', D.paths, 'paths'], ['屬性', D.elements, 'elements'], ['持有狀況', OWNED_ITEMS, 'owned']];
+  const boxes = groups.map(([label, items, key]) => {
+    const box = el('details', { class: 'ms', dataset: { label } }, el('summary'), el('div', { class: 'ms-menu' }));
+    $('.ms-menu', box).replaceChildren(...items.map((it) => {
       const value = it.value ?? it.name;
       const cb = el('input', { type: 'checkbox', value });
       cb.addEventListener('change', () => {
-        S.ui.filter[key][cb.checked ? 'add' : 'delete'](value);
-        updateSummary(box, key, items);
+        filter[key][cb.checked ? 'add' : 'delete'](value);
+        updateSummary(box, filter, key, items);
         onChange();
       });
-      const label = el('label', {}, cb); // 選項順序：勾選框 → icon → 文字
+      const label = el('label', {}, cb); // 勾選框 → icon → 文字
       if (it.icon) label.append(iconImg(it));
       label.append(el('span', { textContent: it.name }));
       return label;
     }));
-    updateSummary(box, key, items);
-  }
+    updateSummary(box, filter, key, items);
+    return box;
+  });
+  host.replaceChildren(text, ...boxes);
 }
 
 // ───── 管理持有狀況 ─────
@@ -182,16 +203,17 @@ export function updateRosterCard(card) {
 
 export function renderRoster() {
   const frag = document.createDocumentFragment();
-  for (const ch of D.chars) {
+  const list = visibleChars(S.ui.rosterFilter); // 開啟頁面或調整篩選時才重新排序；按 −/+ 僅就地更新
+  for (const ch of list) {
     const n = cloneTpl('#tpl-roster-card');
     n.dataset.id = ch.id;
     $('.roster-name', n).textContent = ch.name;
     bindImg($('.char-img', n), $('.char', n), ch);
-    setBadge($('.char', n), ch.element);
+    setBadges($('.char', n), ch);
     updateRosterCard(n);
     frag.append(n);
   }
-  if (!D.chars.length) frag.append(el('p', { class: 'empty', textContent: '無法載入角色資料，請確認 data/characters.json。' }));
+  if (!list.length) frag.append(el('p', { class: 'empty', textContent: D.chars.length ? '沒有符合條件的角色，請調整搜尋或篩選。' : '無法載入角色資料，請確認 data/characters.json。' }));
   $('#roster-grid').replaceChildren(frag);
 }
 
