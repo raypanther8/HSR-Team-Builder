@@ -78,7 +78,7 @@ export function renderHeader() {
 }
 
 export function renderPool() {
-  const list = applyFilter(D.chars, S.ui.filter);
+  const list = applyFilter(D.chars, S.ui.filter, ownedLevel);
   const edit = S.ui.mode === 'edit';
   const inTeam = new Set(selectedTeam()?.slots.filter((v) => v != null));
   const drag = edit && canDrag();
@@ -129,32 +129,44 @@ export function renderTeams() {
 export function renderAll() { renderHeader(); renderPool(); renderTeams(); }
 
 // ───── 篩選選單 ─────
-function updateSummary(box, key) {
-  const n = S.ui.filter[key].size;
-  $('summary', box).textContent = box.dataset.label + (n ? ` (${n})` : '');
-  box.classList.toggle('has-value', n > 0);
+const OWNED_ITEMS = [{ name: '持有', value: 'owned' }, { name: '未持有', value: 'unowned' }];
+
+function iconImg(it) {
+  const img = el('img', { class: 'opt-icon', alt: '', draggable: false });
+  img.addEventListener('error', () => img.remove(), { once: true });
+  img.src = iconUrl(it.icon);
+  return img;
+}
+
+/** 收合時的標題：標籤文字 + 已選項目的 icon（最多 4 個）；無 icon 或超過 4 項時補上數量 */
+function updateSummary(box, key, items) {
+  const picked = items.filter((it) => S.ui.filter[key].has(it.value ?? it.name));
+  const sum = el('span', { class: 'ms-sum' }, box.dataset.label);
+  const withIcon = picked.filter((it) => it.icon);
+  withIcon.slice(0, 4).forEach((it) => sum.append(iconImg(it)));
+  if (picked.length && (picked.length > 4 || !withIcon.length)) sum.append(` (${picked.length})`);
+  $('summary', box).replaceChildren(sum);
+  box.classList.toggle('has-value', picked.length > 0);
 }
 
 export function buildFilterMenus(onChange) {
-  for (const [sel, items, key] of [['#filter-path', D.paths, 'paths'], ['#filter-element', D.elements, 'elements']]) {
+  const groups = [['#filter-path', D.paths, 'paths'], ['#filter-element', D.elements, 'elements'], ['#filter-owned', OWNED_ITEMS, 'owned']];
+  for (const [sel, items, key] of groups) {
     const box = $(sel);
     $('[data-options]', box).replaceChildren(...items.map((it) => {
-      const cb = el('input', { type: 'checkbox', value: it.name });
+      const value = it.value ?? it.name;
+      const cb = el('input', { type: 'checkbox', value });
       cb.addEventListener('change', () => {
-        S.ui.filter[key][cb.checked ? 'add' : 'delete'](it.name);
-        updateSummary(box, key);
+        S.ui.filter[key][cb.checked ? 'add' : 'delete'](value);
+        updateSummary(box, key, items);
         onChange();
       });
-      const label = el('label', {}, cb);
-      if (it.icon) {
-        const img = el('img', { class: 'opt-icon', alt: '', draggable: false });
-        img.addEventListener('error', () => img.remove(), { once: true });
-        img.src = iconUrl(it.icon);
-        label.append(img);
-      }
+      const label = el('label', {}, cb); // 選項順序：勾選框 → icon → 文字
+      if (it.icon) label.append(iconImg(it));
       label.append(el('span', { textContent: it.name }));
       return label;
     }));
+    updateSummary(box, key, items);
   }
 }
 

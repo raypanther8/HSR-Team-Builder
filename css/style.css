@@ -133,7 +133,7 @@ textarea.field { resize: vertical; }
 
 /* ───── 角色池 ───── */
 .filters {
-  display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: 10px;
+  display: grid; grid-template-columns: 1.2fr 1fr 1fr 1fr; gap: 10px;
   padding: 14px 16px 6px;
 }
 .ms { position: relative; }
@@ -397,3 +397,10 @@ textarea.field { resize: vertical; }
 }
 .ts-na:first-child { margin-left: 0; }
 .form-error { min-height: 1.2em; font-size: .9rem; color: var(--danger) !important; }
+
+/* ───── 篩選選單：標題 icon、選單寬度 ───── */
+.ms-sum { display: inline-flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; }
+.ms-sum .opt-icon { width: 18px; height: 18px; }
+.ms-menu { min-width: 9.5em; }
+.ms:last-child .ms-menu { left: auto; right: 0; }
+.ms-menu label span { white-space: nowrap; }
