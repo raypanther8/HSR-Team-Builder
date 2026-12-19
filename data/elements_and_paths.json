@@ -18,7 +18,6 @@
     { "name": "存護", "key": "preservation",  "icon": "paths/preservation.png" },
     { "name": "豐饒", "key": "abundance",     "icon": "paths/abundance.png" },
     { "name": "記憶", "key": "remembrance",   "icon": "paths/remembrance.png" },
-    { "name": "歡愉", "key": "elation",       "icon": "paths/elation.png" },
-    { "name": "貪饕", "key": "oadkal",       "icon": "paths/oadka.png" }
+    { "name": "歡愉", "key": "elation",       "icon": "paths/elation.png" }
   ]
 }
