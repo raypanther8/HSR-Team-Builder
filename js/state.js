@@ -11,8 +11,7 @@ export const S = {
     selectedTeamId: null,    // 編輯模式下選取的隊伍
     detailTeamId: null,
     exportSel: new Set(),    // 管理帳號頁勾選的 UID
-    filter: createFilter(),       // 編輯隊伍模式的角色列表
-    rosterFilter: createFilter(), // 管理持有狀況頁
+    filter: createFilter(),
   },
 };
 

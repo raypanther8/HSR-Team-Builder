@@ -404,16 +404,3 @@ textarea.field { resize: vertical; }
 .ms-menu { min-width: 9.5em; }
 .ms:last-child .ms-menu { left: auto; right: 0; }
 .ms-menu label span { white-space: nowrap; }
-
-/* ───── 命途角標（左下） ───── */
-.pth { position: absolute; left: 3px; bottom: 3px; z-index: 1; width: clamp(16px, 28%, 26px); aspect-ratio: 1; }
-.pth img { display: block; width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 1px 2px rgba(0,0,0,.9)); }
-
-/* ───── 檢視模式：不顯示角色列表，隊伍區佔滿並多欄排列 ───── */
-.mode-view .main { grid-template-columns: minmax(0, 1fr); }
-.mode-view .pool { display: none; }
-.mode-view .teams-scroll { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); align-content: start; }
-.mode-view .teams-scroll > .empty { grid-column: 1 / -1; }
-
-/* ───── 管理持有狀況頁的篩選列 ───── */
-.roster-filters { flex: none; width: 100%; max-width: 900px; margin: 0 auto; padding: 0 clamp(14px, 7vw, 110px) 10px; }
