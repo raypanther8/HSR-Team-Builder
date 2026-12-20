@@ -1,5 +1,6 @@
 // 將隊伍組合繪製成 PNG 圖片（Canvas 2D）。圖檔與網站同源（icons/），畫布不會被汙染，可安全輸出。
 import { D, getChar, iconUrl } from './data.js';
+import { ownedLevel } from './state.js';
 
 const FONT = '"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif';
 const SLOT = 112, GAP = 12, PAD = 20, NAME_H = 40;
@@ -88,6 +89,8 @@ function drawSlot(ctx, x, y, id, im) {
   ctx.fillStyle = g; ctx.fillRect(x, y, SLOT, SLOT);
   if (im.char) drawCover(ctx, im.char, x, y, SLOT, SLOT);
   else { ctx.fillStyle = '#fff'; ctx.font = `600 18px ${FONT}`; ctx.fillText(fit(ctx, ch.name, SLOT - 12), x + SLOT / 2, y + SLOT / 2); }
+  const lvl = ownedLevel(id); // null＝未持有
+  if (lvl === null) { ctx.fillStyle = 'rgba(5,8,20,.62)'; ctx.fillRect(x, y, SLOT, SLOT); } // 未持有：暗化
   ctx.restore();
   ctx.strokeStyle = GOLD; ctx.lineWidth = 2; rr(ctx, x, y, SLOT, SLOT, 10); ctx.stroke();
 
@@ -99,6 +102,13 @@ function drawSlot(ctx, x, y, id, im) {
     ctx.strokeStyle = 'rgba(255,255,255,.65)'; ctx.lineWidth = 1.5; ctx.stroke();
     ctx.fillStyle = '#fff'; ctx.font = `700 15px ${FONT}`; ctx.fillText(ch.element.slice(0, 1), x + 20, y + 21);
   }
+  // 右下：持有狀況（星魂數字；未持有顯示「無」）
+  const txt = lvl === null ? '無' : String(lvl);
+  ctx.font = `700 18px ${FONT}`;
+  const bw = Math.max(26, ctx.measureText(txt).width + 14), bh = 24;
+  ctx.fillStyle = 'rgba(0,0,0,.78)'; rr(ctx, x + SLOT - bw - 5, y + SLOT - bh - 5, bw, bh, 6); ctx.fill();
+  ctx.fillStyle = lvl === null ? '#9ba8c8' : '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(txt, x + SLOT - 5 - bw / 2, y + SLOT - 5 - bh / 2 + 1);
   // 左下：命途（無圖則留白）
   if (im.path) {
     ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.beginPath(); ctx.arc(x + 20, y + SLOT - 20, 16, 0, Math.PI * 2); ctx.fill();
@@ -142,6 +152,7 @@ export async function buildShareImage(set) {
   ctx.fillText(`${set.allowDuplicate ? '可重複角色' : '不重複角色'} ・ ${teams.length} 支隊伍`, OUT, 102);
   ctx.textAlign = 'right'; ctx.fillStyle = '#9ba8c8'; ctx.font = `400 16px ${FONT}`;
   ctx.fillText('星鐵編隊器 HSR Team Builder', W - OUT, 102);
+  ctx.fillText('右下角數字為星魂，「無」代表未持有', W - OUT, 76);
 
   teams.forEach((t, i) => {
     const x = OUT + (i % cols) * (CARD_W + COL_GAP);

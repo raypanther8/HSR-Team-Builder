@@ -55,7 +55,8 @@ function setBadges(host, ch) {
 const visibleChars = (filter) =>
   sortChars(applyFilter(D.chars, filter, ownedLevel), ownedLevel, new Map(D.elements.map((e, i) => [e.name, i])));
 
-export function fillSlot(slot, id, drag = false) {
+/** showLevel：顯示持有狀況（右下角星魂數字；未持有顯示「無」並變暗），用於全編隊頁。角色列表仍維持未持有顯示 0 */
+export function fillSlot(slot, id, drag = false, showLevel = false) {
   slot.className = 'slot';
   slot.replaceChildren();
   slot.removeAttribute('title');
@@ -73,7 +74,9 @@ export function fillSlot(slot, id, drag = false) {
     bindImg(img, slot, ch);
     slot.append(img);
     setBadges(slot, ch);
-    slot.title = ch.name;
+    const lvl = ownedLevel(id);
+    if (showLevel) slot.append(el('span', { class: 'char-eid' + (lvl === null ? ' is-none' : ''), textContent: lvl === null ? '無' : String(lvl) })); // 未持有顯示「無」
+    slot.title = showLevel ? `${ch.name}（${lvl === null ? '未持有' : `星魂 ${lvl}`}）` : ch.name;
   }
   slot.draggable = drag;
 }
@@ -287,13 +290,13 @@ export function renderOverview() {
   const set = overviewSet();
   if (!set) return false;
   $('#overview-title').textContent = `${set.name}・全部隊伍`;
-  $('#overview-sub').textContent = `${set.allowDuplicate ? '可重複角色' : '不重複角色'} ・ ${set.teams.length} 支隊伍`;
+  $('#overview-sub').textContent = `${set.allowDuplicate ? '可重複角色' : '不重複角色'} ・ ${set.teams.length} 支隊伍 ・ 右下角數字為星魂，「無」代表未持有`;
   $('#btn-share').disabled = !set.teams.length;
   const frag = document.createDocumentFragment();
   for (const t of set.teams) {
     const card = el('article', { class: 'team ov-team' },
       el('h3', { class: 'team-name', textContent: t.name }),
-      el('div', { class: 'team-slots' }, ...[0, 1, 2, 3].map((i) => { const s = el('div', { class: 'slot' }); fillSlot(s, t.slots[i], false); return s; })));
+      el('div', { class: 'team-slots' }, ...[0, 1, 2, 3].map((i) => { const s = el('div', { class: 'slot' }); fillSlot(s, t.slots[i], false, true); return s; })));
     if (t.note.trim()) card.append(el('p', { class: 'ov-note', textContent: t.note }));
     frag.append(card);
   }

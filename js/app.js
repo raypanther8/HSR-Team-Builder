@@ -28,10 +28,12 @@ function openOverlay(name) {
   $('.btn-back', ov).focus();
 }
 
-/** 返回上一頁：全編隊頁回到「管理隊伍組合」，其餘回主畫面 */
-function goBack() {
-  if (S.ui.overlay === 'overview') openOverlay('teamsets');
-  else closeOverlay();
+/** 檢視目前啟用組合中的所有隊伍（唯讀、隱藏角色池） */
+function openOverview() {
+  const set = activeTeamSet();
+  if (!set) return toast('尚未啟用任何隊伍組合');
+  S.ui.overviewSetId = set.id;
+  openOverlay('overview');
 }
 
 function closeOverlay() {
@@ -344,9 +346,9 @@ function bindEvents() {
       const rowOf = (s) => btn.closest(s)?.dataset;
       if (a === 'open-roster') openOverlay('roster');
       else if (a === 'open-teamsets') openOverlay('teamsets');
+      else if (a === 'open-overview') openOverview();
       else if (a === 'open-accounts') openOverlay('accounts');
-      else if (a === 'back') goBack();
-      else if (a === 'ts-view') { S.ui.overviewSetId = rowOf('.ts-row').id; openOverlay('overview'); }
+      else if (a === 'back') closeOverlay();
       else if (a === 'team-detail') { S.ui.detailTeamId = rowOf('.team').teamId; openOverlay('detail'); }
       else if (a === 'eidolon-minus' || a === 'eidolon-plus') changeEidolon(btn.closest('.roster-card'), a === 'eidolon-plus' ? 1 : -1);
       else if (a.startsWith('ts-')) teamSetAction(a, rowOf('.ts-row').id);
@@ -430,7 +432,7 @@ function bindEvents() {
     if (e.key !== 'Escape' || $('#modal').open) return;
     const menus = $$('details.ms[open]');
     if (menus.length) menus.forEach((d) => (d.open = false));
-    else if (S.ui.overlay) goBack();
+    else if (S.ui.overlay) closeOverlay();
   });
   matchMedia('(hover: hover) and (pointer: fine)').addEventListener('change', () => V.renderAll()); // 裝置能力改變時更新拖曳狀態
 }

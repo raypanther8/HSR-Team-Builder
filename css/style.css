@@ -100,7 +100,7 @@ textarea.field { resize: vertical; }
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
   padding: 12px 20px 10px;
 }
-.topbar-actions { display: flex; gap: 10px; flex-wrap: nowrap; }
+.topbar-actions { display: flex; gap: 10px; flex-wrap: wrap; min-width: 0; }
 .account-info {                              /* 有外框的按鈕外觀：提示此區域可點擊 */
   display: grid; text-align: right; gap: 2px; cursor: pointer;
   padding: 6px 16px; border-radius: 12px;
@@ -275,7 +275,7 @@ textarea.field { resize: vertical; }
 /* 管理隊伍組合 */
 .teamset-list { display: grid; gap: 12px; }
 .ts-row {
-  display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 16px; padding: 12px 18px;
+  display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 16px; padding: 12px 18px;
   background: rgba(12, 26, 62, .9); border: 2px solid var(--gold-line); border-radius: var(--r);
 }
 .ts-row { cursor: pointer; transition: border-color .15s, box-shadow .15s, background .15s; }
@@ -297,7 +297,6 @@ textarea.field { resize: vertical; }
   display: inline-block; padding: 2px 14px; border-radius: 999px; font-size: .85rem; font-weight: 700; white-space: nowrap;
   color: #2a1d02; background: linear-gradient(#f6dc9c, #d9ac4f); box-shadow: 0 0 12px rgba(246, 220, 156, .5);
 }
-.btn-view { max-width: 9.5em; white-space: normal; line-height: 1.3; text-align: center; border-radius: 14px; }
 
 /* 管理帳號 */
 .account-list { display: grid; gap: 14px; max-width: 880px; margin: 0 auto; }
@@ -435,3 +434,5 @@ textarea.field { resize: vertical; }
 .modal { max-height: 92vh; overflow: auto; }
 .modal-wide { width: min(900px, 94vw); }
 .share-preview { width: 100%; max-height: 62vh; object-fit: contain; border: 1px solid var(--gold-line); border-radius: 8px; background: #050816; }
+
+.char-eid.is-none { color: var(--muted); }   /* 未持有顯示「無」 */
