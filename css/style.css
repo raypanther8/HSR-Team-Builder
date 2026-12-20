@@ -103,7 +103,7 @@ textarea.field { resize: vertical; }
 .topbar-actions { display: flex; gap: 10px; flex-wrap: nowrap; }
 .account-info {
   display: grid; text-align: right; gap: 2px;
-  background: none; border: 1px solid rgba(230,198,127,.50); padding: 4px 8px; border-radius: 8px; cursor: pointer;
+  background: none; border: 0; padding: 4px 8px; border-radius: 8px; cursor: pointer;
 }
 .account-info:hover { background: rgba(255,255,255,.05); }
 .account-name { font-size: 1.25rem; }
