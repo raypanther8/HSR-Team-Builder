@@ -4,6 +4,7 @@ import { D, loadData } from './data.js';
 import { newId, createAccount, exportPayload, parseImportRecords, pickNewest, downloadJson } from './storage.js';
 import * as T from './teams.js';
 import * as V from './views.js';
+import { buildShareImage } from './share.js';
 import { $, $$, el, toast, modal, confirmModal, promptModal, fieldGroup } from './dom.js';
 
 const OVERLAYS = {
@@ -11,19 +12,26 @@ const OVERLAYS = {
   teamsets: ['#ov-teamsets', V.renderTeamSets],
   accounts: ['#ov-accounts', V.renderAccounts],
   detail: ['#ov-detail', V.renderDetail],
+  overview: ['#ov-overview', V.renderOverview],
 };
 const findTeam = (id) => activeTeamSet()?.teams.find((t) => t.id === id) ?? null;
 const commit = () => { persist(); V.renderPool(); V.renderTeams(); };
 
 // ───── 模式與覆蓋頁 ─────
 function openOverlay(name) {
-  $$('.overlay').forEach((o) => (o.hidden = true));
   const [sel, render] = OVERLAYS[name];
-  if (render() === false) return;
+  if (render() === false) return; // 找不到對象時維持目前畫面
+  $$('.overlay').forEach((o) => (o.hidden = true));
   S.ui.overlay = name;
   const ov = $(sel);
   ov.hidden = false;
   $('.btn-back', ov).focus();
+}
+
+/** 返回上一頁：全編隊頁回到「管理隊伍組合」，其餘回主畫面 */
+function goBack() {
+  if (S.ui.overlay === 'overview') openOverlay('teamsets');
+  else closeOverlay();
 }
 
 function closeOverlay() {
@@ -153,6 +161,13 @@ async function teamSetAction(action, id) {
     if (a.activeTeamSetId === id) return;
     a.activeTeamSetId = id; // 互斥啟用：舊的自動退出
     S.ui.selectedTeamId = null;
+  } else if (action === 'ts-copy') {
+    const copy = JSON.parse(JSON.stringify(ts));
+    copy.id = newId('ts');
+    copy.name = `${ts.name}（複製）`;
+    copy.teams.forEach((t) => { t.id = newId('t'); });
+    a.teamSets.splice(a.teamSets.indexOf(ts) + 1, 0, copy); // 插在原組合後方，不自動啟用
+    toast(`已複製為「${copy.name}」`);
   } else if (action === 'ts-rename') {
     const name = await promptModal('編輯組合名稱', '組合名稱', ts.name);
     if (!name) return;
@@ -286,6 +301,40 @@ async function importFiles(files, mode) {
   toast(`匯入${scope}完成：新增 ${added}、覆蓋 ${overwritten}${cancelled ? `、取消 ${cancelled}` : ''}${failed ? `、失敗 ${failed}` : ''}`);
 }
 
+// ───── 全編隊：圖片分享 ─────
+async function shareOverview() {
+  const set = V.overviewSet();
+  if (!set?.teams.length) return;
+  const btn = $('#btn-share');
+  btn.disabled = true;
+  btn.textContent = '產生中…';
+  let blob;
+  try { blob = await buildShareImage(set); }
+  catch (err) { console.warn(err); toast('無法產生圖片（角色圖檔可能無法載入）'); return; }
+  finally { btn.disabled = false; btn.textContent = '分享圖片'; }
+
+  const filename = `hsr-teams_${set.name.replace(/[\\/:*?"<>|\s]+/g, '_')}.png`;
+  const file = new File([blob], filename, { type: 'image/png' });
+  const url = URL.createObjectURL(blob);
+  const canShare = !!navigator.canShare?.({ files: [file] });
+  const actions = [
+    { label: '關閉', value: null },
+    { label: '下載圖片', cls: canShare ? '' : 'btn-gold', run() {
+      const a = el('a', { href: url, download: filename });
+      document.body.append(a); a.click(); a.remove();
+    } },
+  ];
+  if (canShare) actions.push({ label: '分享', cls: 'btn-gold', run() {
+    navigator.share({ files: [file], title: set.name }).catch((e) => { if (e.name !== 'AbortError') toast('分享失敗'); });
+  } });
+  await modal({
+    title: '分享圖片', wide: true,
+    body: [el('img', { class: 'share-preview', src: url, alt: `${set.name} 全編隊圖片` }), el('p', { textContent: canShare ? '可直接分享，或下載後自行傳送。' : '請下載圖片後自行分享。' })],
+    actions,
+  });
+  URL.revokeObjectURL(url);
+}
+
 // ───── 事件綁定 ─────
 function bindEvents() {
   document.addEventListener('click', (e) => {
@@ -296,11 +345,19 @@ function bindEvents() {
       if (a === 'open-roster') openOverlay('roster');
       else if (a === 'open-teamsets') openOverlay('teamsets');
       else if (a === 'open-accounts') openOverlay('accounts');
-      else if (a === 'back') closeOverlay();
+      else if (a === 'back') goBack();
+      else if (a === 'ts-view') { S.ui.overviewSetId = rowOf('.ts-row').id; openOverlay('overview'); }
       else if (a === 'team-detail') { S.ui.detailTeamId = rowOf('.team').teamId; openOverlay('detail'); }
       else if (a === 'eidolon-minus' || a === 'eidolon-plus') changeEidolon(btn.closest('.roster-card'), a === 'eidolon-plus' ? 1 : -1);
       else if (a.startsWith('ts-')) teamSetAction(a, rowOf('.ts-row').id);
       else if (a.startsWith('acc-')) accountAction(a, rowOf('.acc-row').uid);
+    } else {
+      // 點擊橫幅即啟用（排除勾選框與按鈕）
+      const row = e.target.closest('.ts-row, .acc-row');
+      if (row && !e.target.closest('input, label, button')) {
+        if (row.classList.contains('ts-row')) teamSetAction('ts-activate', row.dataset.id);
+        else accountAction('acc-activate', row.dataset.uid);
+      }
     }
     $$('details.ms[open]').forEach((d) => { if (!d.contains(e.target)) d.open = false; }); // 點外部關閉多選選單
   });
@@ -319,6 +376,10 @@ function bindEvents() {
     if (team && i >= 0 && team.slots[i] != null) { T.removeSlot(team, i); persist(); } // 點擊隊伍中的角色＝移除
     V.renderTeams();
     V.renderPool();
+  });
+  $('#btn-share').addEventListener('click', shareOverview);
+  $('#teamset-list').addEventListener('keydown', (e) => { // 鍵盤：焦點在橫幅上時 Enter／空白鍵啟用
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('ts-row')) { e.preventDefault(); teamSetAction('ts-activate', e.target.dataset.id); }
   });
   $('#btn-add-team').addEventListener('click', addTeam);
   $('#btn-add-teamset').addEventListener('click', createTeamSet);
@@ -369,7 +430,7 @@ function bindEvents() {
     if (e.key !== 'Escape' || $('#modal').open) return;
     const menus = $$('details.ms[open]');
     if (menus.length) menus.forEach((d) => (d.open = false));
-    else if (S.ui.overlay) closeOverlay();
+    else if (S.ui.overlay) goBack();
   });
   matchMedia('(hover: hover) and (pointer: fine)').addEventListener('change', () => V.renderAll()); // 裝置能力改變時更新拖曳狀態
 }

@@ -120,6 +120,21 @@
   </div>
 </section>
 
+<!-- 檢視全編隊（唯讀；隱藏角色池） -->
+<section class="overlay" id="ov-overview" hidden aria-label="檢視全編隊">
+  <div class="overlay-frame">
+    <header class="overlay-head">
+      <button type="button" class="btn btn-back" data-action="back">‹ 返回</button>
+      <h2 id="overview-title">全部隊伍</h2>
+      <button type="button" class="btn btn-gold head-action" id="btn-share">分享圖片</button>
+    </header>
+    <div class="overlay-body">
+      <p id="overview-sub" class="overview-sub"></p>
+      <div id="overview-grid" class="overview-grid"></div>
+    </div>
+  </div>
+</section>
+
 <!-- ═════════ 共用元件 ═════════ -->
 
 <!-- 通用對話框：JS 填入 title / body / actions -->
@@ -184,19 +199,21 @@
 </template>
 
 <template id="tpl-teamset">
-  <article class="ts-row">
+  <article class="ts-row" tabindex="0" aria-label="點擊啟用此組合">
     <div class="ts-main">
       <div class="ts-title">
         <h3 class="ts-name"></h3>
+        <span class="badge-active ts-state" hidden>組合啟用中</span>
         <span class="ts-avatars"></span>
       </div>
       <span class="badge ts-rule"></span>
     </div>
     <div class="ts-tools">
       <button type="button" class="btn-text" data-action="ts-rename">✎ 編輯名稱</button>
+      <button type="button" class="btn-text" data-action="ts-copy">⧉ 複製</button>
       <button type="button" class="btn-text" data-action="ts-delete">✕ 刪除</button>
     </div>
-    <button type="button" class="btn btn-pill ts-activate" data-action="ts-activate">啟用組合</button>
+    <button type="button" class="btn btn-view" data-action="ts-view">檢視該組合中的所有隊伍</button>
   </article>
 </template>
 
@@ -219,7 +236,7 @@
       <button type="button" class="btn-text" data-action="acc-edit">✎ 編輯</button>
       <button type="button" class="btn-text" data-action="acc-delete">✕ 刪除</button>
     </div>
-    <button type="button" class="btn btn-pill acc-activate" data-action="acc-activate">啟用帳號</button>
+    <span class="badge-active acc-state">帳號啟用中</span>
   </div>
 </template>
 

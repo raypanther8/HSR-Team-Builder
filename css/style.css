@@ -265,13 +265,11 @@ textarea.field { resize: vertical; }
   display: grid; grid-template-columns: 44px 1fr 44px; height: 46px;
   border: 1.5px solid var(--gold-line); border-radius: 8px; overflow: hidden; background: rgba(6, 12, 32, .8);
 }
-.step-btn { border: 0; cursor: pointer; font-size: 1.4rem; line-height: 1; color: var(--gold); background: transparent; }
-.step-btn[data-action="eidolon-plus"] { background: var(--gold); color: #1a1405; }
-.step-btn:hover:not(:disabled) { background: rgba(230,198,127,.25); }
-.step-btn[data-action="eidolon-plus"]:hover:not(:disabled) { background: #f3d896; }
+.step-btn { border: 0; cursor: pointer; font-size: 1.4rem; line-height: 1; color: #1a1405; background: var(--gold); }   /* − 與 + 外觀一致 */
+.step-btn:hover:not(:disabled) { background: #f3d896; }
 .step-btn:disabled { opacity: .35; cursor: not-allowed; }
 .step-label { display: grid; place-items: center; font-size: 1.1rem; font-weight: 700; }
-.roster-card.is-unowned { opacity: .6; }
+.roster-card.is-unowned .step-label { color: var(--muted); }   /* 未持有只暗化圖示，按鈕邏輯與持有時相同 */
 .roster-card.is-unowned .char-img { filter: brightness(.4) saturate(.5); }
 
 /* 管理隊伍組合 */
@@ -280,7 +278,10 @@ textarea.field { resize: vertical; }
   display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 16px; padding: 12px 18px;
   background: rgba(12, 26, 62, .9); border: 2px solid var(--gold-line); border-radius: var(--r);
 }
-.ts-row.is-active { border-color: var(--cyan); box-shadow: 0 0 18px rgba(55, 214, 240, .4); background: rgba(16, 40, 88, .95); }
+.ts-row { cursor: pointer; transition: border-color .15s, box-shadow .15s, background .15s; }
+.ts-row:hover { border-color: var(--gold); box-shadow: 0 0 14px rgba(230, 198, 127, .3); }
+.ts-row:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+.ts-row.is-active { border-color: var(--cyan); box-shadow: 0 0 18px rgba(55, 214, 240, .4); background: rgba(16, 40, 88, .95); cursor: default; }
 .ts-main { display: grid; gap: 6px; min-width: 0; }
 .ts-title { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .ts-name { font-size: 1.4rem; font-weight: 600; }
@@ -292,10 +293,11 @@ textarea.field { resize: vertical; }
   border: 1px solid rgba(155, 168, 200, .5); border-radius: 999px;
 }
 .ts-tools { display: flex; gap: 6px; }
-.ts-row.is-active .ts-activate, .acc-row.is-active .acc-activate {   /* 啟用中：金色發光 */
-  color: #2a1d02; font-weight: 700; cursor: default;
-  background: linear-gradient(#f6dc9c, #d9ac4f); border-color: #fff0c2; box-shadow: 0 0 16px rgba(246, 220, 156, .6);
+.badge-active {                              /* 啟用中標示（非按鈕） */
+  display: inline-block; padding: 2px 14px; border-radius: 999px; font-size: .85rem; font-weight: 700; white-space: nowrap;
+  color: #2a1d02; background: linear-gradient(#f6dc9c, #d9ac4f); box-shadow: 0 0 12px rgba(246, 220, 156, .5);
 }
+.btn-view { max-width: 9.5em; white-space: normal; line-height: 1.3; text-align: center; border-radius: 14px; }
 
 /* 管理帳號 */
 .account-list { display: grid; gap: 14px; max-width: 880px; margin: 0 auto; }
@@ -305,7 +307,11 @@ textarea.field { resize: vertical; }
   display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: 14px; padding: 10px 16px 10px 8px;
   background: rgba(14, 28, 66, .92); border: 1.5px solid rgba(110, 140, 210, .35); border-radius: 8px;
 }
-.acc-row.is-active { border-color: var(--gold); box-shadow: 0 0 14px rgba(230, 198, 127, .45); }
+.acc-row { cursor: pointer; transition: border-color .15s, box-shadow .15s; }
+.acc-row:hover { border-color: var(--gold-line); }
+.acc-row.is-active { border-color: var(--gold); box-shadow: 0 0 14px rgba(230, 198, 127, .45); cursor: default; }
+.acc-state { visibility: hidden; min-width: 7.5em; text-align: center; }
+.acc-row.is-active .acc-state { visibility: visible; }
 .acc-check { display: grid; place-items: center; padding: 0 10px; border-right: 1px solid rgba(110, 140, 210, .35); align-self: stretch; }
 .acc-check input { width: 20px; height: 20px; accent-color: var(--gold); cursor: pointer; }
 .acc-info { display: grid; line-height: 1.4; min-width: 0; }
@@ -416,3 +422,16 @@ textarea.field { resize: vertical; }
 .mode-edit .slot.is-filled:hover, .mode-edit .slot.is-na:hover { outline: 2px solid var(--danger); outline-offset: 1px; }
 
 .modal-body .modal-msg { color: var(--text); font-size: 1.05rem; }
+
+/* ───── 檢視全編隊 ───── */
+.head-action { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); }
+.head-action:active { transform: translateY(calc(-50% + 1px)); }
+.head-action:disabled { opacity: .4; cursor: not-allowed; }
+.overview-sub { margin-bottom: 12px; text-align: center; color: var(--gold); font-size: .95rem; }
+.overview-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 14px; align-items: start; }
+.overview-grid .empty { grid-column: 1 / -1; }
+.ov-team { grid-template-columns: 1fr; grid-template-areas: "name" "slots" "note"; }
+.ov-note { grid-area: note; color: var(--muted); font-size: .85rem; white-space: pre-wrap; word-break: break-word; }
+.modal { max-height: 92vh; overflow: auto; }
+.modal-wide { width: min(900px, 94vw); }
+.share-preview { width: 100%; max-height: 62vh; object-fit: contain; border: 1px solid var(--gold-line); border-radius: 8px; background: #050816; }

@@ -230,9 +230,8 @@ export function renderTeamSets() {
       img.src = iconUrl(ch.icon);
       return img;
     }));
-    const btn = $('.ts-activate', n);
-    btn.textContent = active ? '組合啟用中' : '啟用組合';
-    btn.setAttribute('aria-pressed', String(active));
+    $('.ts-state', n).hidden = !active;
+    n.setAttribute('aria-current', String(active));
     frag.append(n);
   }
   if (!a.teamSets.length) frag.append(el('p', { class: 'empty', textContent: '尚無隊伍組合，請點擊下方按鈕建立。' }));
@@ -254,9 +253,7 @@ export function renderAccounts() {
     $('.acc-name', r).textContent = a.name;
     $('.acc-uid', r).textContent = `UID: ${a.uid}`;
     $('.acc-server', r).textContent = a.server || '—';
-    const btn = $('.acc-activate', r);
-    btn.textContent = active ? '帳號啟用中' : '啟用帳號';
-    btn.setAttribute('aria-pressed', String(active));
+    r.setAttribute('aria-current', String(active));
     $('.acc-group-rows', g).append(r);
     frag.append(g);
   }
@@ -280,4 +277,26 @@ export function renderDetail() {
   $('#detail-note').value = t.note;
   renderDetailSlots();
   return true;
+}
+
+// ───── 檢視全編隊 ─────
+export const overviewSet = () => activeAccount()?.teamSets.find((t) => t.id === S.ui.overviewSetId) ?? null;
+
+/** 回傳 false 表示找不到組合 */
+export function renderOverview() {
+  const set = overviewSet();
+  if (!set) return false;
+  $('#overview-title').textContent = `${set.name}・全部隊伍`;
+  $('#overview-sub').textContent = `${set.allowDuplicate ? '可重複角色' : '不重複角色'} ・ ${set.teams.length} 支隊伍`;
+  $('#btn-share').disabled = !set.teams.length;
+  const frag = document.createDocumentFragment();
+  for (const t of set.teams) {
+    const card = el('article', { class: 'team ov-team' },
+      el('h3', { class: 'team-name', textContent: t.name }),
+      el('div', { class: 'team-slots' }, ...[0, 1, 2, 3].map((i) => { const s = el('div', { class: 'slot' }); fillSlot(s, t.slots[i], false); return s; })));
+    if (t.note.trim()) card.append(el('p', { class: 'ov-note', textContent: t.note }));
+    frag.append(card);
+  }
+  if (!set.teams.length) frag.append(el('p', { class: 'empty', textContent: '此組合尚無隊伍。' }));
+  $('#overview-grid').replaceChildren(frag);
 }
