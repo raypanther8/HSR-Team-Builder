@@ -189,7 +189,7 @@ textarea.field { resize: vertical; }
 .opt-icon { width: 22px; height: 22px; object-fit: contain; flex: none; }
 
 /* 編輯模式：標示已在目前選取隊伍中的角色 */
-.mode-edit .char.in-team { outline: 2px solid var(--cyan); outline-offset: -2px; box-shadow: 0 0 12px rgba(55,214,240,.55); }
+.mode-edit .char.in-team { outline: 4px solid var(--cyan); outline-offset: -4px; box-shadow: 0 0 12px rgba(55,214,240,.55); }
 .char.is-dragging { opacity: .45; }
 
 /* ───── 隊伍編制區 ───── */
