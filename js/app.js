@@ -16,14 +16,7 @@ const findTeam = (id) => activeTeamSet()?.teams.find((t) => t.id === id) ?? null
 const commit = () => { persist(); V.renderPool(); V.renderTeams(); };
 
 // ───── 模式與覆蓋頁 ─────
-function setMode(mode) {
-  S.ui.mode = mode;
-  if (mode !== 'edit') S.ui.selectedTeamId = null;
-  V.renderAll();
-}
-
 function openOverlay(name) {
-  if (S.ui.mode === 'edit') { S.ui.mode = 'view'; S.ui.selectedTeamId = null; V.renderHeader(); } // 開啟覆蓋頁＝退出編輯隊伍
   $$('.overlay').forEach((o) => (o.hidden = true));
   const [sel, render] = OVERLAYS[name];
   if (render() === false) return;
@@ -45,7 +38,6 @@ function closeOverlay() {
 
 // ───── 編隊：點擊 ─────
 function onCharClick(id) {
-  if (S.ui.mode !== 'edit') return;
   const team = selectedTeam();
   if (!team) return toast('請先點選右側的一支隊伍');
   const r = T.clickCharacter(activeTeamSet(), team, id);
@@ -58,7 +50,7 @@ function addTeam() {
   if (!set) { toast('請先建立並啟用一個隊伍組合'); openOverlay('teamsets'); return; }
   const t = T.makeTeam(`隊伍 ${set.teams.length + 1}`);
   set.teams.push(t);
-  if (S.ui.mode === 'edit') S.ui.selectedTeamId = t.id;
+  S.ui.selectedTeamId = t.id; // 新增後自動選取
   persist();
   V.renderAll();
   $('#team-list').lastElementChild?.scrollIntoView({ block: 'nearest' });
@@ -85,7 +77,7 @@ function dropOnSlot(slot) {
 }
 
 document.addEventListener('dragstart', (e) => {
-  if (S.ui.mode !== 'edit' || !V.canDrag()) return;
+  if (!V.canDrag()) return;
   const card = e.target.closest?.('#char-grid .char');
   const slot = e.target.closest?.('#team-list .slot');
   if (card) drag = { type: 'pool', id: Number(card.dataset.id) };
@@ -268,7 +260,6 @@ function bindEvents() {
       if (a === 'open-roster') openOverlay('roster');
       else if (a === 'open-teamsets') openOverlay('teamsets');
       else if (a === 'open-accounts') openOverlay('accounts');
-      else if (a === 'toggle-edit') setMode(S.ui.mode === 'edit' ? 'view' : 'edit');
       else if (a === 'back') closeOverlay();
       else if (a === 'team-detail') { S.ui.detailTeamId = rowOf('.team').teamId; openOverlay('detail'); }
       else if (a === 'eidolon-minus' || a === 'eidolon-plus') changeEidolon(btn.closest('.roster-card'), a === 'eidolon-plus' ? 1 : -1);
@@ -283,7 +274,7 @@ function bindEvents() {
     if (c) onCharClick(Number(c.dataset.id));
   });
   $('#team-list').addEventListener('click', (e) => {
-    if (S.ui.mode !== 'edit' || e.target.closest('.team-detail')) return;
+    if (e.target.closest('.team-detail')) return;
     const t = e.target.closest('.team');
     if (!t) return;
     S.ui.selectedTeamId = t.dataset.teamId;

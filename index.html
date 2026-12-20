@@ -8,17 +8,14 @@
   <!-- 相對路徑：GitHub Pages 根目錄或子路徑皆可運作 -->
   <link rel="stylesheet" href="./css/style.css">
 </head>
-<body class="mode-view">
+<body class="mode-edit">
 
-<!-- ═════════ 主畫面（檢視模式 / 編輯隊伍模式共用） ═════════ -->
+<!-- ═════════ 主畫面（編隊頁） ═════════ -->
 <div id="app" class="app">
 
   <header class="topbar">
     <nav class="topbar-actions" aria-label="功能">
       <button type="button" class="btn btn-nav" data-action="open-roster">管理持有狀況</button>
-      <button type="button" class="btn btn-nav" id="btn-edit" data-action="toggle-edit" aria-pressed="false">
-        <span id="btn-edit-label">編輯隊伍</span>
-      </button>
       <button type="button" class="btn btn-nav" data-action="open-teamsets">管理隊伍組合</button>
     </nav>
 
@@ -40,7 +37,7 @@
 
     <!-- 右：隊伍編制區 -->
     <section class="pane teams" aria-label="隊伍編制">
-      <p id="edit-hint" class="edit-hint" hidden>編輯隊伍中：先點選一支隊伍，再點擊左側角色加入或移除；點擊隊伍中的角色可直接移除。</p>
+      <p id="edit-hint" class="edit-hint">先點選一支隊伍，再點擊左側角色加入或移除；點擊隊伍中的角色可直接移除。</p>
       <div class="teams-scroll" id="team-list"></div>
       <button type="button" class="team-add" id="btn-add-team">＋ 新增隊伍</button>
     </section>

@@ -81,23 +81,14 @@ export function fillSlot(slot, id, drag = false) {
 // ───── 主畫面 ─────
 export function renderHeader() {
   const a = activeAccount();
-  const edit = S.ui.mode === 'edit';
   $('#acc-name').textContent = a?.name || '尚未建立帳號';
   $('#acc-meta').textContent = a ? `UID ${a.uid} | ${a.server || '—'}` : 'UID — | —';
-  const b = $('#btn-edit');
-  b.classList.toggle('is-active', edit);
-  b.setAttribute('aria-pressed', String(edit));
-  $('#btn-edit-label').textContent = edit ? '退出編輯隊伍' : '編輯隊伍';
-  $('#edit-hint').hidden = !edit;
-  document.body.classList.toggle('mode-edit', edit);
-  document.body.classList.toggle('mode-view', !edit);
 }
 
 export function renderPool() {
   const list = visibleChars(S.ui.filter);
-  const edit = S.ui.mode === 'edit';
   const inTeam = new Set(selectedTeam()?.slots.filter((v) => v != null));
-  const drag = edit && canDrag();
+  const drag = canDrag();
   const tpl = $('#tpl-char');
   const frag = document.createDocumentFragment();
   for (const ch of list) {
@@ -107,7 +98,7 @@ export function renderPool() {
     n.title = ch.name;
     n.setAttribute('aria-label', ch.name);
     n.classList.toggle('is-owned', lvl !== null);
-    n.classList.toggle('in-team', edit && inTeam.has(ch.id));
+    n.classList.toggle('in-team', inTeam.has(ch.id));
     $('.char-eid', n).textContent = lvl ?? 0; // 未持有顯示 0
     n.draggable = drag;
     bindImg($('.char-img', n), n, ch);
@@ -127,13 +118,12 @@ export function renderTeams() {
     box.replaceChildren(el('p', { class: 'empty', textContent: '尚未啟用任何隊伍組合，請先到「管理隊伍組合」建立或啟用。' }));
     return;
   }
-  const edit = S.ui.mode === 'edit';
-  const drag = edit && canDrag();
+  const drag = canDrag();
   const frag = document.createDocumentFragment();
   for (const t of set.teams) {
     const n = cloneTpl('#tpl-team');
     n.dataset.teamId = t.id;
-    n.classList.toggle('is-selected', edit && t.id === S.ui.selectedTeamId);
+    n.classList.toggle('is-selected', t.id === S.ui.selectedTeamId);
     $('.team-name', n).textContent = t.name;
     $$('.slot', n).forEach((s, i) => fillSlot(s, t.slots[i], drag));
     frag.append(n);

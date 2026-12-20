@@ -6,12 +6,11 @@ import { toast } from './dom.js';
 export const S = {
   db: load(),
   ui: {
-    mode: 'view',            // 'view' | 'edit'
     overlay: null,           // null | 'roster' | 'teamsets' | 'accounts' | 'detail'
-    selectedTeamId: null,    // 編輯模式下選取的隊伍
+    selectedTeamId: null,    // 目前選取的隊伍（點擊角色時加入／移除的目標）
     detailTeamId: null,
     exportSel: new Set(),    // 管理帳號頁勾選的 UID
-    filter: createFilter(),        // 編輯隊伍模式的角色列表篩選
+    filter: createFilter(),        // 主畫面角色列表篩選
     rosterFilter: createFilter(),  // 管理持有狀況頁的篩選（與角色列表各自獨立）
   },
 };
