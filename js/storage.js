@@ -33,15 +33,23 @@ function sanitizeTeamSet(raw, i) {
   return { id: str(raw?.id) || newId('ts'), name: str(raw?.name) || `組合 ${i + 1}`, allowDuplicate, teams };
 }
 
+/** 驗證持有狀況：{ 角色id: 星魂0~6 }；角色 id 即使已不在 characters.json 也保留 */
+export function sanitizeRoster(raw) {
+  const roster = {};
+  if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+    for (const [k, v] of Object.entries(raw)) {
+      const id = toCharId(k), lv = Number(v);
+      if (id !== null && v !== null && Number.isInteger(lv) && lv >= 0 && lv <= 6) roster[id] = lv;
+    }
+  }
+  return roster;
+}
+
 /** 驗證並正規化單一帳號；UID 缺失回傳 null。角色 id 即使已不在 characters.json 也原樣保留。 */
 export function sanitizeAccount(raw) {
   const uid = str(raw?.uid);
   if (!uid) return null;
-  const roster = {};
-  for (const [k, v] of Object.entries(raw?.roster ?? {})) {
-    const id = toCharId(k), lv = Number(v);
-    if (id !== null && v !== null && Number.isInteger(lv) && lv >= 0 && lv <= 6) roster[id] = lv;
-  }
+  const roster = sanitizeRoster(raw?.roster);
   const teamSets = (Array.isArray(raw?.teamSets) ? raw.teamSets : []).map(sanitizeTeamSet);
   const active = teamSets.some((t) => t.id === raw?.activeTeamSetId) ? raw.activeTeamSetId : (teamSets[0]?.id ?? null);
   return { uid, name: str(raw?.name) || '未命名帳號', server: str(raw?.server), roster, teamSets, activeTeamSetId: active };
@@ -83,21 +91,32 @@ export function save(state) {
 // ───── 匯出／匯入 ─────
 export const exportPayload = (account) => ({ app: APP_TAG, version: SCHEMA_VERSION, exportedAt: new Date().toISOString(), account });
 
-/** 解析匯入檔；接受 { account } / { accounts: [] } / 裸帳號物件。JSON 無效時 throw。 */
-export function parseImport(text) {
+/**
+ * 解析匯入檔為「紀錄」陣列。接受 { account } / { accounts: [] } / 裸帳號物件；JSON 無效時 throw。
+ * exportedAt（毫秒）取帳號本身或檔案頂層的 exportedAt，缺少或無效視為 0（最舊）。
+ * hasRoster：原始檔是否含有 roster 物件（「僅匯入持有狀況」必須有，否則會把持有狀況誤清空）。
+ */
+export function parseImportRecords(text) {
   const data = JSON.parse(text);
   const list = Array.isArray(data?.accounts) ? data.accounts : [data?.account ?? data];
-  return list.map(sanitizeAccount).filter(Boolean);
+  return list.map((raw) => {
+    const t = Date.parse(raw?.exportedAt ?? data?.exportedAt);
+    return {
+      account: sanitizeAccount(raw),
+      exportedAt: Number.isFinite(t) ? t : 0,
+      hasRoster: !!raw?.roster && typeof raw.roster === 'object' && !Array.isArray(raw.roster),
+    };
+  }).filter((r) => r.account);
 }
 
-/** UID 不存在→新增；已存在→覆蓋。不改動 activeUid。 */
-export function mergeImported(state, accounts) {
-  let added = 0, overwritten = 0;
-  for (const a of accounts) {
-    state.accounts[a.uid] ? overwritten++ : added++;
-    state.accounts[a.uid] = a;
+/** 同 UID 有多筆時只留 exportedAt 最新者（時間相同則後面的檔案優先）；結果依 UID 排序 */
+export function pickNewest(records) {
+  const best = new Map();
+  for (const r of records) {
+    const cur = best.get(r.account.uid);
+    if (!cur || r.exportedAt >= cur.exportedAt) best.set(r.account.uid, r);
   }
-  return { added, overwritten };
+  return [...best.values()].sort((x, y) => x.account.uid.localeCompare(y.account.uid));
 }
 
 export function downloadJson(filename, obj) {

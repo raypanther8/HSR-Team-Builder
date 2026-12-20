@@ -326,7 +326,7 @@ textarea.field { resize: vertical; }
 .modal::backdrop { background: rgba(2, 4, 12, .72); }
 .modal h3 { font-size: 1.25rem; font-weight: 500; margin-bottom: 14px; color: var(--gold); }
 .modal-body { display: grid; gap: 12px; }
-.modal-body p { color: var(--muted); line-height: 1.6; }
+.modal-body p { color: var(--muted); line-height: 1.6; white-space: pre-line; }
 .modal-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 18px; }
 .radio-row { display: flex; align-items: flex-start; gap: 10px; padding: 8px 10px; border: 1px solid rgba(230,198,127,.3); border-radius: 8px; cursor: pointer; }
 .radio-row input { accent-color: var(--gold); margin-top: .35em; }
@@ -414,3 +414,5 @@ textarea.field { resize: vertical; }
 /* ───── 編輯模式：點擊隊伍中的角色即可移除（以紅框提示） ───── */
 .mode-edit .slot.is-filled, .mode-edit .slot.is-na { cursor: pointer; }
 .mode-edit .slot.is-filled:hover, .mode-edit .slot.is-na:hover { outline: 2px solid var(--danger); outline-offset: 1px; }
+
+.modal-body .modal-msg { color: var(--text); font-size: 1.05rem; }

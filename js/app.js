@@ -1,7 +1,7 @@
 // 進入點：狀態轉換、事件分派、點擊／拖曳編隊、帳號匯出入
 import { S, activeAccount, activeTeamSet, selectedTeam, persist } from './state.js';
 import { D, loadData } from './data.js';
-import { newId, createAccount, exportPayload, parseImport, mergeImported, downloadJson } from './storage.js';
+import { newId, createAccount, exportPayload, parseImportRecords, pickNewest, downloadJson } from './storage.js';
 import * as T from './teams.js';
 import * as V from './views.js';
 import { $, $$, el, toast, modal, confirmModal, promptModal, fieldGroup } from './dom.js';
@@ -235,19 +235,55 @@ function exportSelected() {
   toast(`已匯出 ${list.length} 份 JSON`);
 }
 
-async function importFiles(files) {
-  const accounts = [];
+/** 覆蓋既有帳號前的確認視窗；回傳 true＝確認、false＝取消 */
+async function confirmOverwrite(uid, scope, exportedAt) {
+  const body = [el('p', { class: 'modal-msg', textContent: `將覆蓋當前 ${uid} 帳號的${scope}` })];
+  if (exportedAt) body.push(el('p', { textContent: `檔案匯出時間：${new Date(exportedAt).toLocaleString('zh-TW')}` }));
+  const r = await modal({
+    title: '確認匯入',
+    body,
+    actions: [{ label: '取消', value: false }, { label: '確認覆蓋', value: true, cls: 'btn-danger' }],
+  });
+  return r === true;
+}
+
+/**
+ * 匯入（可一次選多個檔案）。
+ * mode 'all'：匯入全部資料（覆蓋同 UID 帳號的所有資料）；mode 'roster'：只匯入持有狀況（完全取代 roster，其他資料不動）。
+ * 同 UID 多檔時只採用 exportedAt 最新者；每個會覆蓋既有帳號的 UID 都會先跳出確認視窗，取消則略過該 UID。
+ * 不自動切換目前啟用的帳號。
+ */
+async function importFiles(files, mode) {
+  const records = [];
   let failed = 0;
   for (const f of files) {
-    try { const parsed = parseImport(await f.text()); parsed.length ? accounts.push(...parsed) : failed++; } catch { failed++; }
+    try {
+      const recs = parseImportRecords(await f.text()).filter((r) => mode !== 'roster' || r.hasRoster);
+      recs.length ? records.push(...recs) : failed++;
+    } catch { failed++; }
   }
-  if (!accounts.length) return toast('匯入失敗：檔案格式不正確或缺少 UID');
-  const { added, overwritten } = mergeImported(S.db, accounts); // 不自動切換目前啟用的 UID
-  S.ui.selectedTeamId = null;
+  if (!records.length) return toast(mode === 'roster' ? '匯入失敗：檔案中找不到持有狀況（account.roster）' : '匯入失敗：檔案格式不正確或缺少 UID');
+
+  const scope = mode === 'roster' ? '持有狀況' : '全部資料';
+  let added = 0, overwritten = 0, cancelled = 0;
+  for (const r of pickNewest(records)) {
+    const uid = r.account.uid;
+    const cur = S.db.accounts[uid];
+    if (cur && !(await confirmOverwrite(uid, scope, r.exportedAt))) { cancelled++; continue; }
+    if (mode === 'roster') {
+      if (cur) cur.roster = r.account.roster; // 完全取代
+      else { const acc = createAccount(r.account); acc.roster = r.account.roster; S.db.accounts[uid] = acc; } // 該 UID 尚無帳號：建立僅含持有狀況的新帳號
+    } else {
+      S.db.accounts[uid] = r.account;
+    }
+    cur ? overwritten++ : added++;
+  }
+  if (!added && !overwritten) return toast(`已取消匯入${failed ? `（另有 ${failed} 個檔案失敗）` : ''}`);
+  if (mode === 'all') S.ui.selectedTeamId = null;
   persist();
   V.renderAccounts();
   V.renderHeader();
-  toast(`匯入完成：新增 ${added}、覆蓋 ${overwritten}${failed ? `、失敗 ${failed}` : ''}`);
+  toast(`匯入${scope}完成：新增 ${added}、覆蓋 ${overwritten}${cancelled ? `、取消 ${cancelled}` : ''}${failed ? `、失敗 ${failed}` : ''}`);
 }
 
 // ───── 事件綁定 ─────
@@ -288,8 +324,15 @@ function bindEvents() {
   $('#btn-add-teamset').addEventListener('click', createTeamSet);
   $('#btn-add-account').addEventListener('click', addAccount);
   $('#btn-export').addEventListener('click', exportSelected);
-  $('#btn-import').addEventListener('click', () => $('#import-file').click());
-  $('#import-file').addEventListener('change', async (e) => { await importFiles([...e.target.files]); e.target.value = ''; });
+  let importMode = 'all';
+  const pickFiles = (mode) => { importMode = mode; $('#import-file').click(); };
+  $('#btn-import').addEventListener('click', () => pickFiles('all'));
+  $('#btn-import-roster').addEventListener('click', () => pickFiles('roster'));
+  $('#import-file').addEventListener('change', async (e) => {
+    const files = [...e.target.files];
+    e.target.value = '';
+    if (files.length) await importFiles(files, importMode);
+  });
   $('#account-list').addEventListener('change', (e) => {
     const row = e.target.closest('.acc-row');
     if (row) S.ui.exportSel[e.target.checked ? 'add' : 'delete'](row.dataset.uid);
