@@ -101,11 +101,16 @@ textarea.field { resize: vertical; }
   padding: 12px 20px 10px;
 }
 .topbar-actions { display: flex; gap: 10px; flex-wrap: nowrap; }
-.account-info {
-  display: grid; text-align: right; gap: 2px;
-  background: none; border: 2px solid var(--gold-line); padding: 4px 8px; border-radius: 8px; cursor: pointer;
+.account-info {                              /* 有外框的按鈕外觀：提示此區域可點擊 */
+  display: grid; text-align: right; gap: 2px; cursor: pointer;
+  padding: 6px 16px; border-radius: 12px;
+  background: linear-gradient(#142450, #0b1736);
+  border: 1.5px solid var(--gold-line);
+  box-shadow: inset 0 0 0 1px rgba(230, 198, 127, .12);
+  transition: box-shadow .15s, border-color .15s, background .15s;
 }
-.account-info:hover { background: rgba(255,255,255,.05); }
+.account-info:hover { border-color: var(--gold); box-shadow: 0 0 14px rgba(230, 198, 127, .4), inset 0 0 0 1px rgba(230, 198, 127, .25); background: linear-gradient(#1a2e63, #0e1c42); }
+.account-info:active { transform: translateY(1px); }
 .account-name { font-size: 1.25rem; }
 .account-meta { font-size: .9rem; color: var(--muted); }
 
@@ -352,6 +357,7 @@ textarea.field { resize: vertical; }
   :root { --cell: clamp(42px, 9vh, 58px); }
   .topbar { padding: 6px 12px 6px; }
   .btn-nav { font-size: .85rem; padding: .35em 1em; }
+  .account-info { padding: 3px 10px; border-radius: 9px; }
   .account-name { font-size: 1rem; }
   .account-meta { font-size: .75rem; }
   .main { gap: 8px; padding: 0 12px 8px; }
