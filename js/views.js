@@ -87,7 +87,10 @@ export function renderHeader() {
 
 export function renderPool() {
   const list = visibleChars(S.ui.filter);
-  const inTeam = new Set(selectedTeam()?.slots.filter((v) => v != null));
+  // 不重複組合：任何隊伍中的角色都標示為「已加入」；可重複組合：僅標示目前選取隊伍中的角色
+  const set = activeTeamSet();
+  const marked = !set ? [] : set.allowDuplicate ? [selectedTeam()].filter(Boolean) : set.teams;
+  const inTeam = new Set(marked.flatMap((t) => t.slots).filter((v) => v != null));
   const drag = canDrag();
   const tpl = $('#tpl-char');
   const frag = document.createDocumentFragment();
