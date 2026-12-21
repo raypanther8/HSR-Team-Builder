@@ -101,6 +101,13 @@ textarea.field { resize: vertical; }
   padding: 12px 20px 10px;
 }
 .topbar-actions { display: flex; gap: 10px; flex-wrap: wrap; min-width: 0; }
+.topbar-right { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.teamset-info {                              /* 目前顯示的隊伍組合（純顯示，無外框） */
+  display: grid; gap: 2px; min-width: 0; max-width: 16em; padding-right: 14px; text-align: right;
+  border-right: 1px solid var(--gold-line);
+}
+.teamset-label { font-size: .8rem; color: var(--muted); white-space: nowrap; }
+.teamset-name { font-size: 1.1rem; color: var(--gold); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .account-info {                              /* 有外框的按鈕外觀：提示此區域可點擊 */
   display: grid; text-align: right; gap: 2px; cursor: pointer;
   padding: 6px 16px; border-radius: 12px;
@@ -131,7 +138,7 @@ textarea.field { resize: vertical; }
 
 /* ───── 角色池 ───── */
 .filters {
-  display: grid; grid-template-columns: 1.2fr 1fr 1fr 1fr; gap: 10px;
+  display: grid; grid-template-columns: 1.2fr repeat(4, 1fr); gap: 10px;
   padding: 14px 16px 6px;
 }
 .ms { position: relative; }
@@ -189,7 +196,7 @@ textarea.field { resize: vertical; }
 .opt-icon { width: 22px; height: 22px; object-fit: contain; flex: none; }
 
 /* 編輯模式：標示已在目前選取隊伍中的角色 */
-.mode-edit .char.in-team { outline: 4px solid var(--cyan); outline-offset: -4px; box-shadow: 0 0 12px rgba(55,214,240,.55); }
+.mode-edit .char.in-team { outline: 2px solid var(--cyan); outline-offset: -2px; box-shadow: 0 0 12px rgba(55,214,240,.55); }
 .char.is-dragging { opacity: .45; }
 
 /* ───── 隊伍編制區 ───── */
@@ -363,6 +370,9 @@ textarea.field { resize: vertical; }
   .topbar { padding: 6px 12px 6px; }
   .btn-nav { font-size: .85rem; padding: .35em 1em; }
   .account-info { padding: 3px 10px; border-radius: 9px; }
+  .teamset-info { padding-right: 10px; }
+  .teamset-label { font-size: .7rem; }
+  .teamset-name { font-size: .9rem; }
   .account-name { font-size: 1rem; }
   .account-meta { font-size: .75rem; }
   .main { gap: 8px; padding: 0 12px 8px; }

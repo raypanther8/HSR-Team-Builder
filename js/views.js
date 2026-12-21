@@ -51,7 +51,7 @@ function setBadges(host, ch) {
   if (p) host.append(p);
 }
 
-/** 篩選 + 排序（持有優先 → 屬性順序 → 同屬性依 characters.json 倒序） */
+/** 篩選 + 排序（持有優先 → 星級高到低 → 屬性順序 → 同屬性依 characters.json 倒序） */
 const visibleChars = (filter) =>
   sortChars(applyFilter(D.chars, filter, ownedLevel), ownedLevel, new Map(D.elements.map((e, i) => [e.name, i])));
 
@@ -86,6 +86,9 @@ export function renderHeader() {
   const a = activeAccount();
   $('#acc-name').textContent = a?.name || '尚未建立帳號';
   $('#acc-meta').textContent = a ? `UID ${a.uid} | ${a.server || '—'}` : 'UID — | —';
+  const set = activeTeamSet(); // 目前顯示的隊伍組合
+  $('#cur-teamset-name').textContent = set ? set.name : '尚未啟用組合';
+  $('#teamset-info').title = set ? `目前顯示的隊伍組合：${set.name}（${set.allowDuplicate ? '可重複角色' : '不重複角色'}）` : '尚未啟用任何隊伍組合';
 }
 
 export function renderPool() {
@@ -165,7 +168,9 @@ export function buildFilterBar(host, filter, onChange) {
   const text = el('input', { class: 'field', type: 'search', placeholder: '文字搜尋', autocomplete: 'off' });
   text.setAttribute('aria-label', '文字搜尋');
   text.addEventListener('input', () => { filter.text = text.value; onChange(); });
-  const groups = [['命途', D.paths, 'paths'], ['屬性', D.elements, 'elements'], ['持有狀況', OWNED_ITEMS, 'owned']];
+  const rarityItems = [...new Set(D.chars.map((c) => c.rarity).filter((r) => r > 0))].sort((a, b) => b - a)
+    .map((r) => ({ name: `${r} 星`, value: r })); // 選項由 characters.json 的 rarity 自動產生
+  const groups = [['命途', D.paths, 'paths'], ['屬性', D.elements, 'elements'], ['星級', rarityItems, 'rarities'], ['持有狀況', OWNED_ITEMS, 'owned']];
   const boxes = groups.map(([label, items, key]) => {
     const box = el('details', { class: 'ms', dataset: { label } }, el('summary'), el('div', { class: 'ms-menu' }));
     $('.ms-menu', box).replaceChildren(...items.map((it) => {

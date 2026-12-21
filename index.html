@@ -20,10 +20,16 @@
       <button type="button" class="btn btn-nav" data-action="open-overview">檢視該組合中的所有隊伍</button>
     </nav>
 
-    <button type="button" class="account-info" id="account-info" data-action="open-accounts" aria-label="管理帳號">
-      <span class="account-name" id="acc-name">尚未建立帳號</span>
-      <span class="account-meta" id="acc-meta">UID — | —</span>
-    </button>
+    <div class="topbar-right">
+      <div class="teamset-info" id="teamset-info">
+        <span class="teamset-label">目前隊伍組合</span>
+        <span class="teamset-name" id="cur-teamset-name">—</span>
+      </div>
+      <button type="button" class="account-info" id="account-info" data-action="open-accounts" aria-label="管理帳號">
+        <span class="account-name" id="acc-name">尚未建立帳號</span>
+        <span class="account-meta" id="acc-meta">UID — | —</span>
+      </button>
+    </div>
   </header>
 
   <main class="main">

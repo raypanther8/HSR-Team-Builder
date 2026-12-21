@@ -22,7 +22,7 @@ export async function loadData() {
       const id = Number(c?.id);
       if (!Number.isInteger(id) || seen.has(id)) continue;
       seen.add(id);
-      chars.push({ id, name: String(c.name ?? ''), icon: String(c.icon ?? ''), path: String(c.path ?? ''), element: String(c.element ?? '') });
+      chars.push({ id, name: String(c.name ?? ''), icon: String(c.icon ?? ''), path: String(c.path ?? ''), element: String(c.element ?? ''), rarity: Number.isInteger(Number(c.rarity)) ? Number(c.rarity) : 0 });
     }
   } catch (e) { D.errors.push('角色資料'); console.warn(e); }
 
