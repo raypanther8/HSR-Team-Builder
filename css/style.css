@@ -3,6 +3,7 @@
    ═══════════════════════════════════════════ */
 
 :root {
+  --icon-bg: linear-gradient(160deg, #c3a064, #6d5030);   /* 5 星（預設）：金色 */
   --bg-0: #050816;
   --panel: rgba(9, 18, 44, .82);
   --card: #0e1a3b;
@@ -166,7 +167,7 @@ textarea.field { resize: vertical; }
 .char {
   position: relative; display: block; width: 100%; aspect-ratio: 1; padding: 0;
   border: 2px solid var(--gold-line); border-radius: 10px; overflow: hidden; cursor: pointer;
-  background: linear-gradient(160deg, #c3a064, #6d5030);
+  background: var(--icon-bg);
   transition: transform .12s, box-shadow .12s;
 }
 .char:hover { transform: translateY(-2px); box-shadow: 0 4px 14px rgba(0,0,0,.5); }
@@ -174,7 +175,7 @@ textarea.field { resize: vertical; }
 .char-static:hover { transform: none; box-shadow: none; }
 .char-img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .char.is-missing-img .char-img { visibility: hidden; }        /* JS 於圖檔載入失敗時加上 */
-.char:not(.is-owned) { border-color: rgba(125, 140, 190, .4); background: linear-gradient(160deg, #3d4168, #1f2342); }
+.char:not(.is-owned) { border-color: rgba(125, 140, 190, .4); background: linear-gradient(rgba(4, 6, 20, .62), rgba(4, 6, 20, .62)), var(--icon-bg); }   /* 未持有：同星級底色再壓暗 */
 .char:not(.is-owned) .char-img { filter: brightness(.38) saturate(.55); }
 .char-eid {
   position: absolute; right: 3px; bottom: 3px; min-width: 1.5em; padding: 0 .35em;
@@ -224,7 +225,7 @@ textarea.field { resize: vertical; }
   border: 1.5px dashed rgba(230, 198, 127, .35); border-radius: 9px;
   background: rgba(4, 8, 24, .55);
 }
-.slot.is-filled { border: 2px solid var(--gold-line); border-style: solid; background: linear-gradient(160deg, #c3a064, #6d5030); }
+.slot.is-filled { border: 2px solid var(--gold-line); border-style: solid; background: var(--icon-bg); }
 .slot.is-filled.is-unowned .char-img { filter: brightness(.38) saturate(.55); }
 .slot.is-na { display: grid; place-items: center; color: var(--muted); font-size: .8rem; font-weight: 700; border-style: solid; background: #1b2142; }
 .slot.is-drop-over { outline: 2px solid var(--cyan); outline-offset: 1px; background: rgba(55, 214, 240, .18); }
@@ -446,3 +447,6 @@ textarea.field { resize: vertical; }
 .share-preview { width: 100%; max-height: 62vh; object-fit: contain; border: 1px solid var(--gold-line); border-radius: 8px; background: #050816; }
 
 .char-eid.is-none { color: var(--muted); }   /* 未持有顯示「無」 */
+
+/* ───── 角色 icon 底色依星級：5 星金色、4 星紫色（亮暗規則不變） ───── */
+[data-rarity="4"] { --icon-bg: linear-gradient(160deg, #a67ee0, #5a3a9a); }

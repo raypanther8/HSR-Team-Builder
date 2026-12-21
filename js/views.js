@@ -28,6 +28,7 @@ function elementBadge(name) {
 function bindImg(img, host, ch) {
   img.alt = ch.name;
   host.dataset.name = ch.name;
+  host.dataset.rarity = ch.rarity; // 背景色依星級（CSS 以 data-rarity 套用）
   if (!ch.icon) { host.classList.add('is-missing-img'); return; }
   img.addEventListener('error', () => host.classList.add('is-missing-img'), { once: true });
   img.src = iconUrl(ch.icon);

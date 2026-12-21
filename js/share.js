@@ -85,7 +85,8 @@ function drawSlot(ctx, x, y, id, im) {
   ctx.save();
   rr(ctx, x, y, SLOT, SLOT, 10); ctx.clip();
   const g = ctx.createLinearGradient(x, y, x + SLOT, y + SLOT);
-  g.addColorStop(0, '#c3a064'); g.addColorStop(1, '#6d5030');
+  if (ch.rarity === 4) { g.addColorStop(0, '#a67ee0'); g.addColorStop(1, '#5a3a9a'); } // 4 星紫色
+  else { g.addColorStop(0, '#c3a064'); g.addColorStop(1, '#6d5030'); }                 // 5 星金色
   ctx.fillStyle = g; ctx.fillRect(x, y, SLOT, SLOT);
   if (im.char) drawCover(ctx, im.char, x, y, SLOT, SLOT);
   else { ctx.fillStyle = '#fff'; ctx.font = `600 18px ${FONT}`; ctx.fillText(fit(ctx, ch.name, SLOT - 12), x + SLOT / 2, y + SLOT / 2); }
