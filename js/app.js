@@ -1,10 +1,12 @@
-// 進入點：狀態轉換、事件分派、點擊／拖曳編隊、帳號匯出入
-import { S, activeAccount, activeTeamSet, selectedTeam, persist } from './state.js';
+// 進入點：狀態轉換、事件分派、點擊／拖曳編隊、組合規則、帳號匯出入、分享
+import { S, activeAccount, activeTeamSet, selectedTeam, ownedLevel, persist } from './state.js';
 import { D, loadData } from './data.js';
 import { newId, createAccount, exportPayload, parseImportRecords, pickNewest, downloadJson } from './storage.js';
 import * as T from './teams.js';
 import * as V from './views.js';
-import { buildShareImage } from './share.js';
+import { createFilter, applyFilter, sortChars } from './filters.js';
+import { charStatus } from './status.js';
+import { buildShareImage, buildShareText } from './share.js';
 import { $, $$, el, toast, modal, confirmModal, promptModal, fieldGroup } from './dom.js';
 
 const OVERLAYS = {
@@ -13,11 +15,14 @@ const OVERLAYS = {
   accounts: ['#ov-accounts', V.renderAccounts],
   detail: ['#ov-detail', V.renderDetail],
   overview: ['#ov-overview', V.renderOverview],
+  rules: ['#ov-rules', V.renderRules],
+  readme: ['#ov-readme', V.renderReadme],
 };
+const clone = (o) => JSON.parse(JSON.stringify(o));
 const findTeam = (id) => activeTeamSet()?.teams.find((t) => t.id === id) ?? null;
 const commit = () => { persist(); V.renderPool(); V.renderTeams(); };
 
-// ───── 模式與覆蓋頁 ─────
+// ───── 覆蓋頁 ─────
 function openOverlay(name) {
   const [sel, render] = OVERLAYS[name];
   if (render() === false) return; // 找不到對象時維持目前畫面
@@ -36,14 +41,41 @@ function openOverview() {
   openOverlay('overview');
 }
 
+function openRules() {
+  const set = activeTeamSet();
+  if (!set) return toast('請先建立並啟用一個隊伍組合');
+  S.ui.rulesDraft = { name: set.name, rules: clone(set.rules) };
+  S.ui.rulesBase = JSON.stringify(S.ui.rulesDraft);
+  openOverlay('rules');
+}
+
 function closeOverlay() {
   if (S.ui.overlay === 'detail') {
     const t = V.detailTeam();
     if (t && !t.name.trim()) { t.name = '未命名隊伍'; persist(); }
   }
+  if (S.ui.overlay === 'rules') S.ui.rulesDraft = null;
   $$('.overlay').forEach((o) => (o.hidden = true));
   S.ui.overlay = null;
   V.renderAll();
+}
+
+/** 返回上一頁：規則頁有未儲存變更時先詢問；README 回到管理帳號；其餘回主畫面 */
+async function goBack() {
+  if (S.ui.overlay === 'rules' && V.isRulesDirty()) {
+    const r = await modal({
+      title: '規則尚未儲存',
+      body: el('p', { class: 'modal-msg', textContent: '當下規則未儲存，是否儲存？' }),
+      actions: [
+        { label: '取消退出', value: 'stay' },
+        { label: '不儲存並退出', value: 'discard', cls: 'btn-danger' },
+        { label: '儲存並退出', value: 'save', cls: 'btn-gold' },
+      ],
+    });
+    if (r === 'save') { if (!saveRules()) return; } else if (r !== 'discard') return; // 取消退出（含 Esc）：留在本頁
+  }
+  if (S.ui.overlay === 'readme') openOverlay('accounts');
+  else closeOverlay();
 }
 
 // ───── 編隊：點擊 ─────
@@ -64,6 +96,14 @@ function addTeam() {
   persist();
   V.renderAll();
   $('#team-list').lastElementChild?.scrollIntoView({ block: 'nearest' });
+}
+
+/** 上下移動隊伍，並讓該隊伍橫幅盡量維持在畫面中央 */
+function moveTeam(teamId, delta) {
+  if (!T.moveTeam(activeTeamSet(), teamId, delta).ok) return;
+  persist();
+  V.renderTeams();
+  $(`#team-list [data-team-id="${teamId}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
 }
 
 // ───── 編隊：拖曳（僅電腦；V.canDrag 為 false 時 draggable 皆為 false） ─────
@@ -121,7 +161,7 @@ document.addEventListener('drop', (e) => {
 });
 document.addEventListener('dragend', endDrag);
 
-// ───── 持有狀況 ─────
+// ───── 持有狀況、常用角色 ─────
 function changeEidolon(card, d) {
   const id = Number(card.dataset.id), a = activeAccount(), cur = a.roster[id];
   if (d > 0) a.roster[id] = cur === undefined ? 0 : Math.min(6, cur + 1);
@@ -130,25 +170,106 @@ function changeEidolon(card, d) {
   V.updateRosterCard(card);
 }
 
+function toggleFavorite(card) {
+  const id = Number(card.dataset.id), favs = activeAccount().favorites, i = favs.indexOf(id);
+  if (i >= 0) favs.splice(i, 1); else favs.push(id);
+  persist();
+  V.updateRosterCard(card);
+}
+
+// ───── 角色挑選視窗（試用角色、不受禁用規則束縛的角色） ─────
+function pickCharacters(title, initial) {
+  const sel = new Set(initial);
+  const filter = createFilter();
+  const host = el('div', { class: 'filters' });
+  const count = el('p', { class: 'picker-count' });
+  const grid = el('div', { class: 'picker-grid' });
+  const order = new Map(D.elements.map((e, i) => [e.name, i]));
+  const draw = () => {
+    grid.replaceChildren(...sortChars(applyFilter(D.chars, filter, ownedLevel), ownedLevel, order).map((ch) => {
+      const st = charStatus(ch.id, 'pool');
+      const n = V.createCharCard(ch, { st, lit: st.lit });
+      n.classList.toggle('is-picked', sel.has(ch.id));
+      n.addEventListener('click', () => {
+        if (sel.has(ch.id)) sel.delete(ch.id); else sel.add(ch.id);
+        n.classList.toggle('is-picked', sel.has(ch.id));
+        count.textContent = `已選擇 ${sel.size} 名（點擊角色切換選取）`;
+      });
+      return n;
+    }));
+    count.textContent = `已選擇 ${sel.size} 名（點擊角色切換選取）`;
+  };
+  V.buildFilterBar(host, filter, draw);
+  draw();
+  return modal({
+    title, wide: true, body: [host, count, grid],
+    actions: [{ label: '取消', value: null }, { label: '確定', cls: 'btn-gold', get value() { return [...sel]; } }],
+  });
+}
+
+// ───── 組合規則設定 ─────
+function saveRules() {
+  const d = S.ui.rulesDraft, set = activeTeamSet();
+  if (!d || !set) return false;
+  const name = d.name.trim();
+  if (!name) { toast('組合名稱不可為空'); $('#rule-name').focus(); return false; }
+  d.name = name;
+  d.rules.maxUses = Math.min(99, Math.max(1, Math.floor(Number(d.rules.maxUses)) || 1));
+  set.name = name;
+  set.rules = clone(d.rules);
+  persist();
+  S.ui.rulesBase = JSON.stringify(d);
+  V.renderRules();
+  toast('已儲存並套用規則');
+  return true;
+}
+
+async function rulesAction(a, btn) {
+  const d = S.ui.rulesDraft;
+  if (!d) return;
+  const r = d.rules;
+  if (a === 'rule-max-minus') r.maxUses = Math.max(1, r.maxUses - 1);
+  else if (a === 'rule-max-plus') r.maxUses = Math.min(99, r.maxUses + 1);
+  else if (a === 'rule-toggle') {
+    const arr = r[btn.dataset.group], i = arr.indexOf(btn.dataset.name);
+    if (i >= 0) arr.splice(i, 1); else arr.push(btn.dataset.name);
+  } else if (a === 'rule-chip-remove') r[btn.dataset.group] = r[btn.dataset.group].filter((x) => x !== Number(btn.dataset.id));
+  else if (a === 'rule-pick') {
+    const g = btn.dataset.group;
+    const res = await pickCharacters(g === 'trial' ? '選擇試用角色' : '選擇不受禁用規則束縛的角色', r[g]);
+    if (!res) return;
+    r[g] = res;
+  } else if (a === 'rule-apply-template') {
+    const t = D.templates[Number($('#rule-template').value)];
+    if (!t || $('#rule-template').value === '') return toast('請先選擇範本');
+    d.rules = clone(t.rules);
+    toast(`已套用範本「${t.name}」（尚未儲存）`);
+  } else if (a === 'rules-cancel') {
+    if (!V.isRulesDirty()) return toast('沒有需要取消的更動');
+    S.ui.rulesDraft = JSON.parse(S.ui.rulesBase);
+    toast('已取消更動');
+  } else if (a === 'rules-save') { saveRules(); return; }
+  V.renderRules();
+}
+
 // ───── 隊伍組合 ─────
 async function createTeamSet() {
   const name = el('input', { class: 'field', type: 'text', maxLength: 40, placeholder: '例如：忘卻之庭' });
-  const radio = (value, title, desc, checked) =>
-    el('label', { class: 'radio-row' }, el('input', { type: 'radio', name: 'dup', value, checked }), el('span', {}, title, el('small', { textContent: desc })));
-  const r1 = radio('no', '不重複角色', '所有隊伍中，同一角色只能出現一次', true);
-  const r2 = radio('yes', '可重複角色', '不同隊伍可使用相同角色（單隊內仍不可重複）', false);
+  const sel = el('select', { class: 'field' }, ...D.templates.map((t, i) => el('option', { value: String(i), textContent: t.name })));
+  const desc = el('p', { class: 'rule-hint', textContent: D.templates[0]?.description ?? '' });
+  sel.addEventListener('change', () => { desc.textContent = D.templates[Number(sel.value)]?.description ?? ''; });
   const res = await modal({
     title: '建立新隊伍組合',
-    body: [fieldGroup('組合名稱', name), el('p', { textContent: '重複規則建立後無法修改。' }), r1, r2],
+    body: [fieldGroup('組合名稱', name), fieldGroup('規則範本（建立後可在「組合規則設定」調整）', sel), desc],
     actions: [
       { label: '取消', value: null },
       { label: '建立', cls: 'btn-gold', validate: () => (name.value.trim() ? true : (name.focus(), false)),
-        get value() { return { name: name.value.trim(), allowDuplicate: $('input', r2).checked }; } },
+        get value() { return { name: name.value.trim(), tpl: Number(sel.value) }; } },
     ],
   });
   if (!res) return;
   const a = activeAccount();
-  const ts = { id: newId('ts'), name: res.name, allowDuplicate: res.allowDuplicate, teams: [] };
+  const ts = { id: newId('ts'), name: res.name, rules: clone(D.templates[res.tpl].rules), teams: [] };
   a.teamSets.push(ts);
   if (!a.activeTeamSetId) a.activeTeamSetId = ts.id;
   persist();
@@ -164,7 +285,7 @@ async function teamSetAction(action, id) {
     a.activeTeamSetId = id; // 互斥啟用：舊的自動退出
     S.ui.selectedTeamId = null;
   } else if (action === 'ts-copy') {
-    const copy = JSON.parse(JSON.stringify(ts));
+    const copy = clone(ts);
     copy.id = newId('ts');
     copy.name = `${ts.name}（複製）`;
     copy.teams.forEach((t) => { t.id = newId('t'); });
@@ -265,21 +386,20 @@ async function confirmOverwrite(uid, scope, exportedAt) {
 }
 
 /**
- * 匯入（可一次選多個檔案）。
- * mode 'all'：匯入全部資料（覆蓋同 UID 帳號的所有資料）；mode 'roster'：只匯入持有狀況（完全取代 roster，其他資料不動）。
- * 同 UID 多檔時只採用 exportedAt 最新者；每個會覆蓋既有帳號的 UID 都會先跳出確認視窗，取消則略過該 UID。
- * 不自動切換目前啟用的帳號。
+ * 匯入。sources：[{ name, text }]（貼上的文字或檔案內容，可多筆）。
+ * mode 'all'：覆蓋同 UID 帳號的全部資料；mode 'roster'：只完全取代持有狀況。
+ * 同 UID 多筆時只採用 exportedAt 最新者；每個會覆蓋既有帳號的 UID 都會先跳出確認視窗，取消則略過該 UID。不自動切換啟用帳號。
  */
-async function importFiles(files, mode) {
+async function importSources(sources, mode) {
   const records = [];
   let failed = 0;
-  for (const f of files) {
+  for (const s of sources) {
     try {
-      const recs = parseImportRecords(await f.text()).filter((r) => mode !== 'roster' || r.hasRoster);
+      const recs = parseImportRecords(s.text).filter((r) => mode !== 'roster' || r.hasRoster);
       recs.length ? records.push(...recs) : failed++;
     } catch { failed++; }
   }
-  if (!records.length) return toast(mode === 'roster' ? '匯入失敗：檔案中找不到持有狀況（account.roster）' : '匯入失敗：檔案格式不正確或缺少 UID');
+  if (!records.length) return toast(mode === 'roster' ? '匯入失敗：找不到持有狀況（account.roster），請確認內容為匯出的 JSON 格式' : '匯入失敗：內容格式不正確或缺少 UID');
 
   const scope = mode === 'roster' ? '持有狀況' : '全部資料';
   let added = 0, overwritten = 0, cancelled = 0;
@@ -295,7 +415,7 @@ async function importFiles(files, mode) {
     }
     cur ? overwritten++ : added++;
   }
-  if (!added && !overwritten) return toast(`已取消匯入${failed ? `（另有 ${failed} 個檔案失敗）` : ''}`);
+  if (!added && !overwritten) return toast(`已取消匯入${failed ? `（另有 ${failed} 筆失敗）` : ''}`);
   if (mode === 'all') S.ui.selectedTeamId = null;
   persist();
   V.renderAccounts();
@@ -303,7 +423,45 @@ async function importFiles(files, mode) {
   toast(`匯入${scope}完成：新增 ${added}、覆蓋 ${overwritten}${cancelled ? `、取消 ${cancelled}` : ''}${failed ? `、失敗 ${failed}` : ''}`);
 }
 
-// ───── 全編隊：圖片分享 ─────
+/** 匯入視窗：上方貼上文字、下方選擇檔案（可多選）、右下角「取消／匯入」、底部連到使用說明 */
+async function openImport(mode) {
+  const ta = el('textarea', { class: 'field import-text', placeholder: '在此貼上匯出的 JSON 文字…', spellcheck: false });
+  const input = el('input', { type: 'file', accept: 'application/json,.json', multiple: true, hidden: true });
+  const hint = el('span', { textContent: '點擊選擇 JSON 檔案（可多選）' });
+  input.addEventListener('change', () => {
+    const names = [...input.files].map((f) => f.name);
+    hint.textContent = names.length ? `已選擇 ${names.length} 個檔案：${names.join('、')}` : '點擊選擇 JSON 檔案（可多選）';
+  });
+  const err = el('p', { class: 'form-error' });
+  const res = await modal({
+    title: mode === 'roster' ? '只匯入持有狀況' : '匯入 JSON（全部資料）',
+    wide: true,
+    body: [
+      el('p', { textContent: mode === 'roster' ? '只讀取內容中的持有狀況，完全取代同 UID 帳號的持有狀況。' : '覆蓋同 UID 帳號的全部資料。可貼上文字、選擇檔案，或兩者並用；同 UID 時採匯出時間較新者。' }),
+      ta, el('label', { class: 'file-banner' }, input, hint), err,
+    ],
+    actions: [
+      { label: '取消', value: null },
+      { label: '匯入', cls: 'btn-gold',
+        validate() { if (ta.value.trim() || input.files.length) return true; err.textContent = '請貼上文字或選擇檔案'; return false; },
+        get value() { return { text: ta.value.trim(), files: [...input.files] }; } },
+    ],
+    footer: (close) => el('a', { href: '#', textContent: '查看使用說明（匯入格式、請 AI 協助產生持有狀況檔案）', onclick: (e) => { e.preventDefault(); close('readme'); } }),
+  });
+  if (!res) return;
+  if (res === 'readme') return openOverlay('readme');
+  const sources = [];
+  if (res.text) sources.push({ name: '貼上文字', text: res.text });
+  for (const f of res.files) { try { sources.push({ name: f.name, text: await f.text() }); } catch { /* 讀取失敗的檔案略過 */ } }
+  await importSources(sources, mode);
+}
+
+// ───── 全編隊：圖片與文字分享 ─────
+async function copyText(text, ta) {
+  try { await navigator.clipboard.writeText(text); return true; } catch { /* 改用舊式複製 */ }
+  try { ta.select(); return document.execCommand('copy'); } catch { return false; }
+}
+
 async function shareOverview() {
   const set = V.overviewSet();
   if (!set?.teams.length) return;
@@ -319,8 +477,11 @@ async function shareOverview() {
   const file = new File([blob], filename, { type: 'image/png' });
   const url = URL.createObjectURL(blob);
   const canShare = !!navigator.canShare?.({ files: [file] });
+  const text = buildShareText(set);
+  const ta = el('textarea', { class: 'field share-text', readOnly: true, value: text });
   const actions = [
     { label: '關閉', value: null },
+    { label: '複製文字', run: async () => toast((await copyText(text, ta)) ? '已複製隊伍文字' : '無法自動複製，請手動選取文字') },
     { label: '下載圖片', cls: canShare ? '' : 'btn-gold', run() {
       const a = el('a', { href: url, download: filename });
       document.body.append(a); a.click(); a.remove();
@@ -330,8 +491,8 @@ async function shareOverview() {
     navigator.share({ files: [file], title: set.name }).catch((e) => { if (e.name !== 'AbortError') toast('分享失敗'); });
   } });
   await modal({
-    title: '分享圖片', wide: true,
-    body: [el('img', { class: 'share-preview', src: url, alt: `${set.name} 全編隊圖片` }), el('p', { textContent: canShare ? '可直接分享，或下載後自行傳送。' : '請下載圖片後自行分享。' })],
+    title: '分享', wide: true,
+    body: [el('img', { class: 'share-preview', src: url, alt: `${set.name} 全編隊圖片` }), el('p', { textContent: '隊伍文字（可複製後貼到聊天室或社群）：' }), ta],
     actions,
   });
   URL.revokeObjectURL(url);
@@ -348,9 +509,13 @@ function bindEvents() {
       else if (a === 'open-teamsets') openOverlay('teamsets');
       else if (a === 'open-overview') openOverview();
       else if (a === 'open-accounts') openOverlay('accounts');
-      else if (a === 'back') closeOverlay();
+      else if (a === 'open-rules') openRules();
+      else if (a === 'back') goBack();
       else if (a === 'team-detail') { S.ui.detailTeamId = rowOf('.team').teamId; openOverlay('detail'); }
+      else if (a === 'team-up' || a === 'team-down') moveTeam(rowOf('.team').teamId, a === 'team-up' ? -1 : 1);
       else if (a === 'eidolon-minus' || a === 'eidolon-plus') changeEidolon(btn.closest('.roster-card'), a === 'eidolon-plus' ? 1 : -1);
+      else if (a === 'fav-toggle') toggleFavorite(btn.closest('.roster-card'));
+      else if (a.startsWith('rule')) rulesAction(a, btn);
       else if (a.startsWith('ts-')) teamSetAction(a, rowOf('.ts-row').id);
       else if (a.startsWith('acc-')) accountAction(a, rowOf('.acc-row').uid);
     } else {
@@ -369,7 +534,7 @@ function bindEvents() {
     if (c) onCharClick(Number(c.dataset.id));
   });
   $('#team-list').addEventListener('click', (e) => {
-    if (e.target.closest('.team-detail')) return;
+    if (e.target.closest('.team-detail, .team-move')) return;
     const t = e.target.closest('.team');
     if (!t) return;
     S.ui.selectedTeamId = t.dataset.teamId;
@@ -387,23 +552,22 @@ function bindEvents() {
   $('#btn-add-teamset').addEventListener('click', createTeamSet);
   $('#btn-add-account').addEventListener('click', addAccount);
   $('#btn-export').addEventListener('click', exportSelected);
-  let importMode = 'all';
-  const pickFiles = (mode) => { importMode = mode; $('#import-file').click(); };
-  $('#btn-import').addEventListener('click', () => pickFiles('all'));
-  $('#btn-import-roster').addEventListener('click', () => pickFiles('roster'));
-  $('#import-file').addEventListener('change', async (e) => {
-    const files = [...e.target.files];
-    e.target.value = '';
-    if (files.length) await importFiles(files, importMode);
-  });
+  $('#btn-import').addEventListener('click', () => openImport('all'));
+  $('#btn-import-roster').addEventListener('click', () => openImport('roster'));
   $('#account-list').addEventListener('change', (e) => {
     const row = e.target.closest('.acc-row');
     if (row) S.ui.exportSel[e.target.checked ? 'add' : 'delete'](row.dataset.uid);
   });
 
-  $$('details.ms').forEach((d) => d.addEventListener('toggle', () => { // 同時只開一個選單
-    if (d.open) $$('details.ms[open]').forEach((o) => { if (o !== d) o.open = false; });
-  }));
+  // 組合規則設定：文字與數字輸入即時寫入草稿（不重繪以免失焦）
+  $('#rule-name').addEventListener('input', (e) => { if (S.ui.rulesDraft) { S.ui.rulesDraft.name = e.target.value; V.updateRulesDirty(); } });
+  $('#rule-max').addEventListener('input', (e) => {
+    const n = Math.floor(Number(e.target.value));
+    if (S.ui.rulesDraft && n >= 1) { S.ui.rulesDraft.rules.maxUses = Math.min(99, n); V.updateRulesDirty(); }
+  });
+  $('#rule-max').addEventListener('change', () => V.renderRules());
+  $('#rule-unlimited').addEventListener('change', (e) => { if (S.ui.rulesDraft) { S.ui.rulesDraft.rules.unlimited = e.target.checked; V.renderRules(); } });
+  $('#rule-template').addEventListener('change', (e) => { $('#rule-template-desc').textContent = D.templates[Number(e.target.value)]?.description ?? ''; });
 
   // 隊伍詳細資訊
   $('#detail-name').addEventListener('input', (e) => { const t = V.detailTeam(); if (t) { t.name = e.target.value; persist(); } });
@@ -432,7 +596,7 @@ function bindEvents() {
     if (e.key !== 'Escape' || $('#modal').open) return;
     const menus = $$('details.ms[open]');
     if (menus.length) menus.forEach((d) => (d.open = false));
-    else if (S.ui.overlay) closeOverlay();
+    else if (S.ui.overlay) goBack();
   });
   matchMedia('(hover: hover) and (pointer: fine)').addEventListener('change', () => V.renderAll()); // 裝置能力改變時更新拖曳狀態
 }

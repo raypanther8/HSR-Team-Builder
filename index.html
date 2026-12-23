@@ -21,6 +21,7 @@
     </nav>
 
     <div class="topbar-right">
+      <button type="button" class="btn btn-rules" data-action="open-rules" title="調整目前隊伍組合的規則">⚙ 組合規則設定</button>
       <div class="teamset-info" id="teamset-info">
         <span class="teamset-label">目前隊伍組合</span>
         <span class="teamset-name" id="cur-teamset-name">—</span>
@@ -142,6 +143,79 @@
   </div>
 </section>
 
+<!-- 組合規則設定 -->
+<section class="overlay" id="ov-rules" hidden aria-label="組合規則設定">
+  <div class="overlay-frame">
+    <header class="overlay-head">
+      <button type="button" class="btn btn-back" data-action="back">‹ 返回</button>
+      <h2>組合規則設定</h2>
+    </header>
+    <div class="overlay-body">
+      <div class="rules-form">
+        <section class="rule-sec">
+          <h3>套用規則範本</h3>
+          <div class="rule-row">
+            <select id="rule-template" class="field" aria-label="規則範本"></select>
+            <button type="button" class="btn btn-sm" data-action="rule-apply-template">套用範本</button>
+          </div>
+          <p id="rule-template-desc" class="rule-hint"></p>
+        </section>
+        <section class="rule-sec">
+          <h3>1. 組合名稱</h3>
+          <input type="text" id="rule-name" class="field" maxlength="40" autocomplete="off">
+        </section>
+        <section class="rule-sec">
+          <h3>2. 角色可重複使用的次數</h3>
+          <div class="rule-row">
+            <div class="num-ctl">
+              <button type="button" class="step-btn" data-action="rule-max-minus" aria-label="減少次數">−</button>
+              <input type="number" id="rule-max" class="num-input" min="1" max="99" step="1" aria-label="可重複使用次數">
+              <button type="button" class="step-btn" data-action="rule-max-plus" aria-label="增加次數">+</button>
+            </div>
+            <label class="check-row"><input type="checkbox" id="rule-unlimited"> 不限次數</label>
+          </div>
+          <p class="rule-hint">最少 1 次（即每個角色只能使用一次）。單支隊伍內仍不可重複同一角色。</p>
+        </section>
+        <section class="rule-sec">
+          <h3>3. 禁用屬性（可複選）</h3>
+          <div id="rule-elements" class="toggle-grid"></div>
+        </section>
+        <section class="rule-sec">
+          <h3>4. 禁用命途（可複選）</h3>
+          <div id="rule-paths" class="toggle-grid"></div>
+        </section>
+        <section class="rule-sec">
+          <h3>5. 試用角色（可複選）</h3>
+          <div id="rule-trial" class="chip-area"></div>
+          <p class="rule-hint">試用角色即使未持有也不會變暗，並於持有狀況處顯示紅底「試用」；若同時持有，優先顯示星魂。</p>
+        </section>
+        <section class="rule-sec">
+          <h3>6. 不受禁用規則束縛的角色（可複選）</h3>
+          <div id="rule-exempt" class="chip-area"></div>
+        </section>
+      </div>
+    </div>
+    <footer class="overlay-foot rules-foot">
+      <span id="rules-dirty" class="rules-dirty" hidden>● 有未儲存的變更</span>
+      <button type="button" class="btn" data-action="rules-cancel">取消更動</button>
+      <button type="button" class="btn btn-gold" data-action="rules-save">儲存並套用</button>
+    </footer>
+  </div>
+</section>
+
+<!-- 使用說明（直接顯示 README.md） -->
+<section class="overlay" id="ov-readme" hidden aria-label="使用說明">
+  <div class="overlay-frame">
+    <header class="overlay-head">
+      <button type="button" class="btn btn-back" data-action="back">‹ 返回</button>
+      <h2>使用說明（README）</h2>
+    </header>
+    <div class="overlay-body">
+      <article id="readme-body" class="readme-body"></article>
+    </div>
+  </div>
+</section>
+
 <!-- ═════════ 共用元件 ═════════ -->
 
 <!-- 通用對話框：JS 填入 title / body / actions -->
@@ -150,11 +224,11 @@
     <h3 id="modal-title"></h3>
     <div id="modal-body" class="modal-body"></div>
     <div id="modal-actions" class="modal-actions"></div>
+    <div id="modal-footer" class="modal-footer"></div>
   </form>
 </dialog>
 
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
-<input type="file" id="import-file" accept="application/json,.json" multiple hidden>
 
 <!-- 手機直式阻擋 -->
 <div id="rotate-mask" class="rotate-mask" role="alert">
@@ -167,13 +241,7 @@
 
 <!-- ═════════ 渲染模板（JS 以 cloneNode 使用；class 名稱即樣式契約） ═════════ -->
 
-<template id="tpl-char">
-  <button type="button" class="char" draggable="true">
-    <img class="char-img" alt="" loading="lazy" draggable="false">
-    <span class="el"></span>
-    <span class="char-eid">0</span>
-  </button>
-</template>
+
 
 <template id="tpl-team">
   <article class="team">
@@ -184,23 +252,30 @@
       <div class="slot" data-index="2"></div>
       <div class="slot" data-index="3"></div>
     </div>
-    <button type="button" class="btn btn-sm team-detail" data-action="team-detail">詳細資訊</button>
+    <div class="team-side">
+      <div class="team-move">
+        <button type="button" class="btn-icon" data-action="team-up" aria-label="上移隊伍" title="上移">▲</button>
+        <button type="button" class="btn-icon" data-action="team-down" aria-label="下移隊伍" title="下移">▼</button>
+      </div>
+      <button type="button" class="btn btn-sm team-detail" data-action="team-detail">詳細資訊</button>
+    </div>
   </article>
 </template>
 
 <template id="tpl-roster-card">
   <article class="roster-card">
     <div class="roster-who">
-      <div class="char char-static">
-        <img class="char-img" alt="" loading="lazy">
-        <span class="el"></span>
-      </div>
       <span class="roster-name"></span>
     </div>
-    <div class="stepper">
-      <button type="button" class="step-btn" data-action="eidolon-minus" aria-label="降低星魂">−</button>
-      <output class="step-label">未持有</output>
-      <button type="button" class="step-btn" data-action="eidolon-plus" aria-label="提高星魂">+</button>
+    <div class="roster-ctl">
+      <div class="stepper">
+        <button type="button" class="step-btn" data-action="eidolon-minus" aria-label="降低星魂">−</button>
+        <output class="step-label">未持有</output>
+        <button type="button" class="step-btn" data-action="eidolon-plus" aria-label="提高星魂">+</button>
+      </div>
+      <button type="button" class="fav-btn" data-action="fav-toggle" aria-pressed="false">
+        <span class="fav-circle">☆</span><span class="fav-text">標註為常用角色</span>
+      </button>
     </div>
   </article>
 </template>

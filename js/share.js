@@ -1,11 +1,13 @@
-// 將隊伍組合繪製成 PNG 圖片（Canvas 2D）。圖檔與網站同源（icons/），畫布不會被汙染，可安全輸出。
+// 將隊伍組合繪製成 PNG 圖片（Canvas 2D），並產生可複製的文字。圖檔與網站同源（icons/），畫布不會被汙染。
 import { D, getChar, iconUrl } from './data.js';
 import { ownedLevel } from './state.js';
+import { charStatus } from './status.js';
+import { ruleLabel } from './teams.js';
 
 const FONT = '"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif';
-const SLOT = 112, GAP = 12, PAD = 20, NAME_H = 40;
-const CARD_W = PAD * 2 + SLOT * 4 + GAP * 3;      // 524
-const CARD_H = PAD + NAME_H + SLOT + PAD;          // 192
+const SW = 112, SH = 134, BAR = 30, GAP = 12, PAD = 20, NAME_H = 40;   // 槽位：矩形，下方黑底橫條
+const CARD_W = PAD * 2 + SW * 4 + GAP * 3;                              // 524
+const CARD_H = PAD + NAME_H + SH + PAD;                                 // 214
 const OUT = 40, COL_GAP = 24, ROW_GAP = 20, HEAD_H = 120;
 const GOLD = 'rgba(230,198,127,.55)';
 
@@ -70,54 +72,51 @@ function background(ctx, W, H) {
 function drawSlot(ctx, x, y, id, im) {
   if (id == null) {
     ctx.fillStyle = 'rgba(4,8,24,.55)';
-    rr(ctx, x, y, SLOT, SLOT, 10); ctx.fill();
+    rr(ctx, x, y, SW, SH, 10); ctx.fill();
     ctx.setLineDash([6, 5]); ctx.strokeStyle = 'rgba(230,198,127,.35)'; ctx.lineWidth = 2; ctx.stroke(); ctx.setLineDash([]);
     return;
   }
   const ch = getChar(id);
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   if (ch.na) {
-    ctx.fillStyle = '#1b2142'; rr(ctx, x, y, SLOT, SLOT, 10); ctx.fill();
+    ctx.fillStyle = '#1b2142'; rr(ctx, x, y, SW, SH, 10); ctx.fill();
     ctx.strokeStyle = GOLD; ctx.lineWidth = 2; ctx.stroke();
-    ctx.fillStyle = '#9ba8c8'; ctx.font = `700 20px ${FONT}`; ctx.fillText('N/A', x + SLOT / 2, y + SLOT / 2);
+    ctx.fillStyle = '#9ba8c8'; ctx.font = `700 20px ${FONT}`; ctx.fillText('N/A', x + SW / 2, y + SH / 2);
     return;
   }
+  const st = charStatus(id, 'slot');
+  const artH = SH - BAR;
   ctx.save();
-  rr(ctx, x, y, SLOT, SLOT, 10); ctx.clip();
-  const g = ctx.createLinearGradient(x, y, x + SLOT, y + SLOT);
+  rr(ctx, x, y, SW, SH, 10); ctx.clip();
+  const g = ctx.createLinearGradient(x, y, x + SW, y + artH);
   if (ch.rarity === 4) { g.addColorStop(0, '#a67ee0'); g.addColorStop(1, '#5a3a9a'); } // 4 星紫色
   else { g.addColorStop(0, '#c3a064'); g.addColorStop(1, '#6d5030'); }                 // 5 星金色
-  ctx.fillStyle = g; ctx.fillRect(x, y, SLOT, SLOT);
-  if (im.char) drawCover(ctx, im.char, x, y, SLOT, SLOT);
-  else { ctx.fillStyle = '#fff'; ctx.font = `600 18px ${FONT}`; ctx.fillText(fit(ctx, ch.name, SLOT - 12), x + SLOT / 2, y + SLOT / 2); }
-  const lvl = ownedLevel(id); // null＝未持有
-  if (lvl === null) { ctx.fillStyle = 'rgba(5,8,20,.62)'; ctx.fillRect(x, y, SLOT, SLOT); } // 未持有：暗化
+  ctx.fillStyle = g; ctx.fillRect(x, y, SW, artH);
+  if (im.char) drawCover(ctx, im.char, x, y, SW, artH); // 長寬比不同時以 cover 裁切，維持相同比例
+  else { ctx.fillStyle = '#fff'; ctx.font = `600 18px ${FONT}`; ctx.fillText(fit(ctx, ch.name, SW - 12), x + SW / 2, y + artH / 2); }
+  if (!st.lit) { ctx.fillStyle = 'rgba(4,6,20,.6)'; ctx.fillRect(x, y, SW, artH); } // 未持有（且非試用）：變暗
+  // 下角條：黑底，左為命途、屬性，右為持有狀況
+  ctx.fillStyle = '#000'; ctx.fillRect(x, y + artH, SW, BAR);
   ctx.restore();
-  ctx.strokeStyle = GOLD; ctx.lineWidth = 2; rr(ctx, x, y, SLOT, SLOT, 10); ctx.stroke();
+  ctx.strokeStyle = GOLD; ctx.lineWidth = 2; rr(ctx, x, y, SW, SH, 10); ctx.stroke();
 
-  // 左上：屬性（無圖則色塊加單字）
-  const el = D.elByName.get(ch.element);
-  if (im.element) ctx.drawImage(im.element, x + 4, y + 4, 32, 32);
+  const by = y + artH + BAR / 2, ico = 22;
+  let bx = x + 6;
+  if (im.path) ctx.drawImage(im.path, bx, by - ico / 2, ico, ico);  // 命途無圖則留白（仍保留位置）
+  bx += ico + 4;
+  if (im.element) ctx.drawImage(im.element, bx, by - ico / 2, ico, ico);
   else if (ch.element) {
-    ctx.fillStyle = el?.color || '#667'; ctx.beginPath(); ctx.arc(x + 20, y + 20, 14, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,.65)'; ctx.lineWidth = 1.5; ctx.stroke();
-    ctx.fillStyle = '#fff'; ctx.font = `700 15px ${FONT}`; ctx.fillText(ch.element.slice(0, 1), x + 20, y + 21);
+    ctx.fillStyle = D.elByName.get(ch.element)?.color || '#667'; ctx.beginPath(); ctx.arc(bx + ico / 2, by, ico / 2, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.font = `700 13px ${FONT}`; ctx.fillText(ch.element.slice(0, 1), bx + ico / 2, by + 1);
   }
-  // 右下：持有狀況（星魂數字；未持有顯示「無」）
-  const txt = lvl === null ? '無' : String(lvl);
-  ctx.font = `700 18px ${FONT}`;
-  const bw = Math.max(26, ctx.measureText(txt).width + 14), bh = 24;
-  ctx.fillStyle = 'rgba(0,0,0,.78)'; rr(ctx, x + SLOT - bw - 5, y + SLOT - bh - 5, bw, bh, 6); ctx.fill();
-  ctx.fillStyle = lvl === null ? '#9ba8c8' : '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText(txt, x + SLOT - 5 - bw / 2, y + SLOT - 5 - bh / 2 + 1);
-  // 左下：命途（無圖則留白）
-  if (im.path) {
-    ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.beginPath(); ctx.arc(x + 20, y + SLOT - 20, 16, 0, Math.PI * 2); ctx.fill();
-    ctx.drawImage(im.path, x + 8, y + SLOT - 32, 24, 24);
-  }
+  ctx.font = `700 15px ${FONT}`;
+  const w = Math.max(24, ctx.measureText(st.text).width + 12), h = 20;
+  if (st.cls === 'is-trial') { ctx.fillStyle = '#d93a3a'; rr(ctx, x + SW - 5 - w, by - h / 2, w, h, 5); ctx.fill(); }
+  ctx.fillStyle = st.cls === 'is-none' ? '#9ba8c8' : '#fff';
+  ctx.fillText(st.text, x + SW - 5 - w / 2, by + 1);
 }
 
-/** 回傳 PNG Blob。set：{ name, allowDuplicate, teams: [{ name, slots }] } */
+/** 回傳 PNG Blob。set：{ name, rules, teams: [{ name, slots }] } */
 export async function buildShareImage(set) {
   const teams = set.teams;
   const cols = teams.length > 1 ? 2 : 1;
@@ -126,7 +125,6 @@ export async function buildShareImage(set) {
   const H = HEAD_H + rows * CARD_H + (rows - 1) * ROW_GAP + OUT;
   const scale = Math.min(2, Math.sqrt(14e6 / (W * H))); // 控制總像素，避免超過瀏覽器畫布上限
 
-  // 預先載入所有圖片
   const ids = [...new Set(teams.flatMap((t) => t.slots).filter((v) => v != null))];
   const imgs = new Map();
   await Promise.all(ids.map(async (id) => {
@@ -150,10 +148,10 @@ export async function buildShareImage(set) {
   ctx.fillStyle = '#eaedf7'; ctx.font = `700 40px ${FONT}`;
   ctx.fillText(fit(ctx, set.name, W - OUT * 2), OUT, 68);
   ctx.fillStyle = '#e6c67f'; ctx.font = `400 20px ${FONT}`;
-  ctx.fillText(`${set.allowDuplicate ? '可重複角色' : '不重複角色'} ・ ${teams.length} 支隊伍`, OUT, 102);
+  ctx.fillText(fit(ctx, `${ruleLabel(set.rules)} ・ ${teams.length} 支隊伍`, W - OUT * 2 - 240), OUT, 102);
   ctx.textAlign = 'right'; ctx.fillStyle = '#9ba8c8'; ctx.font = `400 16px ${FONT}`;
   ctx.fillText('星鐵編隊器 HSR Team Builder', W - OUT, 102);
-  ctx.fillText('右下角數字為星魂，「無」代表未持有', W - OUT, 76);
+  ctx.fillText('右下角數字為星魂，「無」代表未持有，紅底「試用」為試用角色', W - OUT, 76);
 
   teams.forEach((t, i) => {
     const x = OUT + (i % cols) * (CARD_W + COL_GAP);
@@ -163,8 +161,24 @@ export async function buildShareImage(set) {
     ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
     ctx.fillStyle = '#eaedf7'; ctx.font = `500 24px ${FONT}`;
     ctx.fillText(fit(ctx, t.name, CARD_W - PAD * 2), x + PAD, y + PAD + 26);
-    t.slots.forEach((id, k) => drawSlot(ctx, x + PAD + k * (SLOT + GAP), y + PAD + NAME_H, id, imgs.get(id) ?? {}));
+    t.slots.forEach((id, k) => drawSlot(ctx, x + PAD + k * (SW + GAP), y + PAD + NAME_H, id, imgs.get(id) ?? {}));
   });
 
   return new Promise((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error('toBlob 失敗'))), 'image/png'));
+}
+
+/** 可複製的隊伍文字。
+ *  每隊一行：【組合名稱】隊伍名稱：角色名稱(E星魂／未持有／試用) 角色名稱(…) …
+ *  持有 → E0～E6；未持有但為試用角色 → 試用；其餘 → 未持有（持有且為試用角色時優先顯示星魂） */
+export function buildShareText(set) {
+  const token = (id) => {
+    const ch = getChar(id);
+    const lvl = ownedLevel(id);
+    const label = lvl !== null ? `E${lvl}` : set.rules.trial.includes(id) ? '試用' : '未持有';
+    return `${ch.name}(${label})`;
+  };
+  return set.teams.map((t) => {
+    const members = t.slots.filter((v) => v != null).map(token);
+    return `【${set.name}】${t.name}：${members.join(' ')}`;
+  }).join('\n');
 }

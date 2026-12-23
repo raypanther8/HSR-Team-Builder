@@ -2,29 +2,16 @@
 import { S, activeAccount, activeTeamSet, selectedTeam, ownedLevel } from './state.js';
 import { D, getChar, iconUrl } from './data.js';
 import { applyFilter, sortChars } from './filters.js';
+import { charStatus } from './status.js';
+import { isExclusive, usageCounts, violation, ruleLabel } from './teams.js';
+import { mdToHtml } from './markdown.js';
 import { $, $$, el } from './dom.js';
 
 /** 僅電腦（精準指標）支援拖曳；手機橫式／觸控只支援點擊 */
 export const canDrag = () => matchMedia('(hover: hover) and (pointer: fine)').matches;
 const cloneTpl = (id) => $(id).content.firstElementChild.cloneNode(true);
 
-// ───── 共用小元件 ─────
-function elementBadge(name) {
-  if (!name) return null;
-  const e = D.elByName.get(name);
-  const b = el('span', { class: 'el', dataset: { element: name } });
-  if (e?.color) b.style.setProperty('--el', e.color);
-  const fallback = () => { b.classList.remove('has-icon'); b.replaceChildren(name.slice(0, 1)); };
-  if (e?.icon) {
-    b.classList.add('has-icon');
-    const img = el('img', { alt: name, draggable: false });
-    img.addEventListener('error', fallback, { once: true });
-    img.src = iconUrl(e.icon);
-    b.append(img);
-  } else b.textContent = name.slice(0, 1);
-  return b;
-}
-
+// ───── 角色 icon：矩形，上方圖片（cover 裁切，維持相同長寬比）＋下方黑底橫條（左：命途、屬性；右：持有狀況） ─────
 function bindImg(img, host, ch) {
   img.alt = ch.name;
   host.dataset.name = ch.name;
@@ -34,30 +21,65 @@ function bindImg(img, host, ch) {
   img.src = iconUrl(ch.icon);
 }
 
-function pathBadge(name) {
+function pathIcon(name) { // 無圖檔時留白（仍佔位，屬性圖示位置固定）
+  const span = el('span', { class: 'bar-ico bar-path' });
   const p = D.pathByName.get(name);
-  if (!p?.icon) return null; // 無命途圖標：該區域留白
-  const img = el('img', { alt: name, draggable: false });
-  const b = el('span', { class: 'pth', title: name }, img);
-  img.addEventListener('error', () => b.remove(), { once: true });
-  img.src = iconUrl(p.icon);
-  return b;
+  if (p?.icon) {
+    const img = el('img', { alt: name, title: name, draggable: false });
+    img.addEventListener('error', () => img.remove(), { once: true });
+    img.src = iconUrl(p.icon);
+    span.append(img);
+  }
+  return span;
 }
 
-/** 角色 icon 的角標：左上屬性、左下命途 */
-function setBadges(host, ch) {
-  $$(':scope > .el, :scope > .pth', host).forEach((n) => n.remove());
-  const e = elementBadge(ch.element), p = pathBadge(ch.path);
-  if (e) host.append(e);
-  if (p) host.append(p);
+function elementIcon(name) {
+  const span = el('span', { class: 'bar-ico bar-el', title: name });
+  if (!name) return span;
+  const e = D.elByName.get(name);
+  const fallback = () => { span.replaceChildren(name.slice(0, 1)); span.classList.add('is-fallback'); span.style.setProperty('--el', e?.color || '#667'); };
+  if (e?.icon) {
+    const img = el('img', { alt: name, draggable: false });
+    img.addEventListener('error', fallback, { once: true });
+    img.src = iconUrl(e.icon);
+    span.append(img);
+  } else fallback();
+  return span;
+}
+
+function barFor(ch, st) {
+  const bar = el('div', { class: 'char-bar' }, pathIcon(ch.path), elementIcon(ch.element));
+  if (st) bar.append(el('span', { class: 'char-eid ' + st.cls, textContent: st.text }));
+  return bar;
+}
+
+/** 建立角色卡（角色列表、持有狀況頁、挑選視窗共用）。st：持有狀況顯示，null＝不顯示 */
+export function createCharCard(ch, { tag = 'button', st = null, lit = true } = {}) {
+  const n = el(tag, { class: 'char' + (lit ? ' is-owned' : '') });
+  if (tag === 'button') n.type = 'button';
+  n.dataset.id = ch.id;
+  n.title = ch.name;
+  n.setAttribute('aria-label', ch.name);
+  const img = el('img', { class: 'char-img', draggable: false });
+  bindImg(img, n, ch);
+  n.append(img, barFor(ch, st));
+  return n;
+}
+
+function warnBadge(kind) {
+  const title = kind === 'ban' ? '不符規則：此角色的屬性或命途被禁用' : '不符規則：超出此角色的使用次數上限';
+  const img = el('img', { class: 'warn-badge', alt: '警告', title, draggable: false });
+  img.addEventListener('error', () => img.replaceWith(el('span', { class: 'warn-badge is-fallback', title, textContent: '!' })), { once: true });
+  img.src = iconUrl('UI/warning.png');
+  return img;
 }
 
 /** 篩選 + 排序（持有優先 → 星級高到低 → 屬性順序 → 同屬性依 characters.json 倒序） */
 const visibleChars = (filter) =>
   sortChars(applyFilter(D.chars, filter, ownedLevel), ownedLevel, new Map(D.elements.map((e, i) => [e.name, i])));
 
-/** showLevel：顯示持有狀況（右下角星魂數字；未持有顯示「無」並變暗），用於全編隊頁。角色列表仍維持未持有顯示 0 */
-export function fillSlot(slot, id, drag = false, showLevel = false) {
+/** 隊伍槽位：同角色卡樣式；不符規則者於左上角顯示警示圖標。counts 可傳入以避免重複計算 */
+export function fillSlot(slot, id, drag = false, counts = null) {
   slot.className = 'slot';
   slot.replaceChildren();
   slot.removeAttribute('title');
@@ -69,15 +91,17 @@ export function fillSlot(slot, id, drag = false, showLevel = false) {
     slot.textContent = 'N/A';
     slot.title = `角色 ID ${id} 已不在資料庫中`;
   } else {
+    const st = charStatus(id, 'slot');
     slot.classList.add('is-filled');
-    if (ownedLevel(id) === null) slot.classList.add('is-unowned');
+    slot.classList.toggle('is-unlit', !st.lit);
     const img = el('img', { class: 'char-img', draggable: false });
     bindImg(img, slot, ch);
-    slot.append(img);
-    setBadges(slot, ch);
+    slot.append(img, barFor(ch, st));
     const lvl = ownedLevel(id);
-    if (showLevel) slot.append(el('span', { class: 'char-eid' + (lvl === null ? ' is-none' : ''), textContent: lvl === null ? '無' : String(lvl) })); // 未持有顯示「無」
-    slot.title = showLevel ? `${ch.name}（${lvl === null ? '未持有' : `星魂 ${lvl}`}）` : ch.name;
+    slot.title = `${ch.name}（${lvl !== null ? `星魂 ${lvl}` : st.trial ? '試用' : '未持有'}）`;
+    const set = activeTeamSet();
+    const v = set ? violation(set, id, counts ?? usageCounts(set)) : null;
+    if (v) slot.append(warnBadge(v));
   }
   slot.draggable = drag;
 }
@@ -89,30 +113,29 @@ export function renderHeader() {
   $('#acc-meta').textContent = a ? `UID ${a.uid} | ${a.server || '—'}` : 'UID — | —';
   const set = activeTeamSet(); // 目前顯示的隊伍組合
   $('#cur-teamset-name').textContent = set ? set.name : '尚未啟用組合';
-  $('#teamset-info').title = set ? `目前顯示的隊伍組合：${set.name}（${set.allowDuplicate ? '可重複角色' : '不重複角色'}）` : '尚未啟用任何隊伍組合';
+  $('#teamset-info').title = set ? `目前顯示的隊伍組合：${set.name}（${ruleLabel(set.rules)}）` : '尚未啟用任何隊伍組合';
 }
 
 export function renderPool() {
   const list = visibleChars(S.ui.filter);
-  // 不重複組合：任何隊伍中的角色都標示為「已加入」；可重複組合：僅標示目前選取隊伍中的角色
   const set = activeTeamSet();
-  const marked = !set ? [] : set.allowDuplicate ? [selectedTeam()].filter(Boolean) : set.teams;
+  const counts = set ? usageCounts(set) : null;
+  // 每角色 1 次的組合：任何隊伍中的角色都標示為「已加入」；其他規則：僅標示目前選取隊伍中的角色
+  const marked = !set ? [] : isExclusive(set) ? set.teams : [selectedTeam()].filter(Boolean);
   const inTeam = new Set(marked.flatMap((t) => t.slots).filter((v) => v != null));
+  const favs = new Set(activeAccount()?.favorites ?? []);
   const drag = canDrag();
-  const tpl = $('#tpl-char');
   const frag = document.createDocumentFragment();
   for (const ch of list) {
-    const n = tpl.content.firstElementChild.cloneNode(true);
-    const lvl = ownedLevel(ch.id);
-    n.dataset.id = ch.id;
-    n.title = ch.name;
-    n.setAttribute('aria-label', ch.name);
-    n.classList.toggle('is-owned', lvl !== null);
+    const st = charStatus(ch.id, 'pool');
+    const n = createCharCard(ch, { st, lit: st.lit });
     n.classList.toggle('in-team', inTeam.has(ch.id));
-    $('.char-eid', n).textContent = lvl ?? 0; // 未持有顯示 0
     n.draggable = drag;
-    bindImg($('.char-img', n), n, ch);
-    setBadges(n, ch);
+    if (favs.has(ch.id)) n.append(el('span', { class: 'fav-badge', title: '常用角色', textContent: '★' })); // 左上：常用角色
+    if (set && !set.rules.unlimited) { // 右上：已用次數／可用次數（超出上限為紅底；不限次數不顯示）
+      const used = counts.get(ch.id) ?? 0, limit = set.rules.maxUses;
+      n.append(el('span', { class: 'use-badge' + (used > limit ? ' is-over' : ''), textContent: `${used}/${limit}` }));
+    }
     frag.append(n);
   }
   $('#char-grid').replaceChildren(frag);
@@ -129,22 +152,25 @@ export function renderTeams() {
     return;
   }
   const drag = canDrag();
+  const counts = usageCounts(set);
   const frag = document.createDocumentFragment();
-  for (const t of set.teams) {
+  set.teams.forEach((t, i) => {
     const n = cloneTpl('#tpl-team');
     n.dataset.teamId = t.id;
     n.classList.toggle('is-selected', t.id === S.ui.selectedTeamId);
     $('.team-name', n).textContent = t.name;
-    $$('.slot', n).forEach((s, i) => fillSlot(s, t.slots[i], drag));
+    $$('.slot', n).forEach((s, k) => fillSlot(s, t.slots[k], drag, counts));
+    $('[data-action="team-up"]', n).disabled = i === 0;
+    $('[data-action="team-down"]', n).disabled = i === set.teams.length - 1;
     frag.append(n);
-  }
+  });
   if (!set.teams.length) frag.append(el('p', { class: 'empty', textContent: '尚無隊伍，點擊下方「＋ 新增隊伍」。' }));
   box.replaceChildren(frag);
 }
 
 export function renderAll() { renderHeader(); renderPool(); renderTeams(); }
 
-// ───── 篩選列（角色列表與管理持有狀況頁共用，各自獨立的篩選狀態） ─────
+// ───── 篩選列（角色列表、管理持有狀況頁、角色挑選視窗共用，各自獨立的篩選狀態） ─────
 const OWNED_ITEMS = [{ name: '持有', value: 'owned' }, { name: '未持有', value: 'unowned' }];
 
 function iconImg(it) {
@@ -182,11 +208,12 @@ export function buildFilterBar(host, filter, onChange) {
         updateSummary(box, filter, key, items);
         onChange();
       });
-      const label = el('label', {}, cb); // 勾選框 → icon → 文字
-      if (it.icon) label.append(iconImg(it));
-      label.append(el('span', { textContent: it.name }));
-      return label;
+      const lab = el('label', {}, cb); // 勾選框 → icon → 文字
+      if (it.icon) lab.append(iconImg(it));
+      lab.append(el('span', { textContent: it.name }));
+      return lab;
     }));
+    box.addEventListener('toggle', () => { if (box.open) boxes.forEach((o) => { if (o !== box) o.open = false; }); }); // 同時只開一個選單
     updateSummary(box, filter, key, items);
     return box;
   });
@@ -195,12 +222,19 @@ export function buildFilterBar(host, filter, onChange) {
 
 // ───── 管理持有狀況 ─────
 export function updateRosterCard(card) {
-  const lvl = ownedLevel(Number(card.dataset.id));
+  const id = Number(card.dataset.id);
+  const lvl = ownedLevel(id);
+  const fav = !!activeAccount()?.favorites.includes(id);
   card.classList.toggle('is-unowned', lvl === null);
-  $('.char', card).classList.toggle('is-owned', lvl !== null);
+  $('.char', card).classList.toggle('is-owned', lvl !== null); // 此頁依「是否持有」調暗（試用角色不例外）
   $('.step-label', card).textContent = lvl === null ? '未持有' : `星魂 ${lvl}`;
   $('[data-action="eidolon-minus"]', card).disabled = lvl === null;
   $('[data-action="eidolon-plus"]', card).disabled = lvl === 6;
+  const fb = $('.fav-btn', card);
+  fb.classList.toggle('is-on', fav);
+  fb.setAttribute('aria-pressed', String(fav));
+  $('.fav-circle', fb).textContent = fav ? '★' : '☆';
+  $('.fav-text', fb).textContent = fav ? '常用角色' : '標註為常用角色';
 }
 
 export function renderRoster() {
@@ -210,8 +244,9 @@ export function renderRoster() {
     const n = cloneTpl('#tpl-roster-card');
     n.dataset.id = ch.id;
     $('.roster-name', n).textContent = ch.name;
-    bindImg($('.char-img', n), $('.char', n), ch);
-    setBadges($('.char', n), ch);
+    const c = createCharCard(ch, { tag: 'div', lit: false });
+    c.classList.add('char-static');
+    $('.roster-who', n).prepend(c);
     updateRosterCard(n);
     frag.append(n);
   }
@@ -229,7 +264,7 @@ export function renderTeamSets() {
     n.dataset.id = ts.id;
     n.classList.toggle('is-active', active);
     $('.ts-name', n).textContent = ts.name;
-    $('.ts-rule', n).textContent = ts.allowDuplicate ? '可重複角色' : '不重複角色';
+    $('.ts-rule', n).textContent = ruleLabel(ts.rules);
     const ids = ts.teams.flatMap((t) => t.slots).filter((v) => v != null).slice(0, 8);
     $('.ts-avatars', n).replaceChildren(...ids.map((id) => {
       const ch = getChar(id);
@@ -274,8 +309,9 @@ export const detailTeam = () => activeTeamSet()?.teams.find((t) => t.id === S.ui
 
 export function renderDetailSlots() {
   const t = detailTeam();
-  const box = $('#detail-slots');
-  box.replaceChildren(...[0, 1, 2, 3].map((i) => { const s = el('div', { class: 'slot' }); fillSlot(s, t?.slots[i]); return s; }));
+  const set = activeTeamSet();
+  const counts = set ? usageCounts(set) : null;
+  $('#detail-slots').replaceChildren(...[0, 1, 2, 3].map((i) => { const s = el('div', { class: 'slot' }); fillSlot(s, t?.slots[i], false, counts); return s; }));
 }
 
 /** 回傳 false 表示找不到隊伍（呼叫端應關閉覆蓋頁） */
@@ -295,17 +331,82 @@ export const overviewSet = () => activeAccount()?.teamSets.find((t) => t.id === 
 export function renderOverview() {
   const set = overviewSet();
   if (!set) return false;
+  const counts = usageCounts(set);
   $('#overview-title').textContent = `${set.name}・全部隊伍`;
-  $('#overview-sub').textContent = `${set.allowDuplicate ? '可重複角色' : '不重複角色'} ・ ${set.teams.length} 支隊伍 ・ 右下角數字為星魂，「無」代表未持有`;
+  $('#overview-sub').textContent = `${ruleLabel(set.rules)} ・ ${set.teams.length} 支隊伍 ・ 右下角數字為星魂，「無」代表未持有，紅底「試用」為試用角色`;
   $('#btn-share').disabled = !set.teams.length;
   const frag = document.createDocumentFragment();
   for (const t of set.teams) {
     const card = el('article', { class: 'team ov-team' },
       el('h3', { class: 'team-name', textContent: t.name }),
-      el('div', { class: 'team-slots' }, ...[0, 1, 2, 3].map((i) => { const s = el('div', { class: 'slot' }); fillSlot(s, t.slots[i], false, true); return s; })));
+      el('div', { class: 'team-slots' }, ...[0, 1, 2, 3].map((i) => { const s = el('div', { class: 'slot' }); fillSlot(s, t.slots[i], false, counts); return s; })));
     if (t.note.trim()) card.append(el('p', { class: 'ov-note', textContent: t.note }));
     frag.append(card);
   }
   if (!set.teams.length) frag.append(el('p', { class: 'empty', textContent: '此組合尚無隊伍。' }));
   $('#overview-grid').replaceChildren(frag);
+}
+
+// ───── 組合規則設定（編輯草稿 S.ui.rulesDraft，按「儲存並套用」才寫回） ─────
+export const isRulesDirty = () => !!S.ui.rulesDraft && JSON.stringify(S.ui.rulesDraft) !== S.ui.rulesBase;
+export const updateRulesDirty = () => { $('#rules-dirty').hidden = !isRulesDirty(); };
+
+function toggleGrid(sel, items, picked, group) {
+  $(sel).replaceChildren(...items.map((it) => {
+    const on = picked.includes(it.name);
+    const b = el('button', { type: 'button', class: 'toggle-btn' + (on ? ' is-on' : ''), dataset: { action: 'rule-toggle', group, name: it.name } });
+    b.setAttribute('aria-pressed', String(on));
+    if (it.icon) b.append(iconImg(it)); // 選取後反白，icon 不變
+    b.append(el('span', { textContent: it.name }));
+    return b;
+  }));
+}
+
+function chipArea(sel, ids, group) {
+  const chips = ids.map((id) => {
+    const ch = getChar(id);
+    const ico = el('span', { class: 'chip-ico', dataset: { rarity: ch.rarity } });
+    if (ch.icon) { const img = el('img', { alt: '', draggable: false }); img.addEventListener('error', () => img.remove(), { once: true }); img.src = iconUrl(ch.icon); ico.append(img); }
+    const x = el('button', { type: 'button', class: 'chip-x', textContent: '✕', dataset: { action: 'rule-chip-remove', group, id } });
+    x.setAttribute('aria-label', `移除 ${ch.name}`);
+    return el('span', { class: 'chip' }, ico, el('span', { textContent: ch.na ? `ID ${id}` : ch.name }), x);
+  });
+  if (!chips.length) chips.push(el('span', { class: 'chip-empty', textContent: '尚未選擇' }));
+  $(sel).replaceChildren(...chips, el('button', { type: 'button', class: 'btn btn-sm', dataset: { action: 'rule-pick', group }, textContent: '＋ 從角色池選擇' }));
+}
+
+/** 回傳 false 表示草稿不存在 */
+export function renderRules() {
+  const d = S.ui.rulesDraft;
+  if (!d) return false;
+  const r = d.rules;
+  $('#rule-name').value = d.name;
+  const inp = $('#rule-max');
+  inp.type = r.unlimited ? 'text' : 'number';
+  inp.value = r.unlimited ? '不限次數' : String(r.maxUses);
+  inp.disabled = r.unlimited;
+  $('#rule-unlimited').checked = r.unlimited;
+  $('[data-action="rule-max-minus"]').disabled = r.unlimited || r.maxUses <= 1;
+  $('[data-action="rule-max-plus"]').disabled = r.unlimited;
+  toggleGrid('#rule-elements', D.elements, r.bannedElements, 'bannedElements');
+  toggleGrid('#rule-paths', D.paths, r.bannedPaths, 'bannedPaths');
+  chipArea('#rule-trial', r.trial, 'trial');
+  chipArea('#rule-exempt', r.exempt, 'exempt');
+  const sel = $('#rule-template');
+  sel.replaceChildren(el('option', { value: '', textContent: '選擇範本…' }), ...D.templates.map((t, i) => el('option', { value: String(i), textContent: t.name })));
+  $('#rule-template-desc').textContent = '';
+  updateRulesDirty();
+}
+
+// ───── README 顯示（直接於網頁呈現 README.md） ─────
+let readmeText = null;
+export function renderReadme() {
+  const box = $('#readme-body');
+  if (readmeText) { box.innerHTML = mdToHtml(readmeText); return; }
+  const url = new URL('../README.md', import.meta.url);
+  box.textContent = '載入中…';
+  fetch(url, { cache: 'no-cache' })
+    .then((r) => { if (!r.ok) throw new Error(r.status); return r.text(); })
+    .then((t) => { readmeText = t; box.innerHTML = mdToHtml(t); })
+    .catch(() => box.replaceChildren(el('p', { textContent: '無法載入 README.md。' }), el('a', { href: url.href, target: '_blank', rel: 'noopener', textContent: '直接開啟 README.md' })));
 }

@@ -29,7 +29,7 @@ export function toast(msg) {
  * 通用對話框。actions: [{ label, value, cls?, validate?() }]（最後一顆為主要按鈕，Enter 觸發）
  * 回傳 Promise<被按下按鈕的 value>；按 Esc 回傳 null。
  */
-export function modal({ title, body, actions, wide = false }) {
+export function modal({ title, body, actions, wide = false, footer = null }) {
   const dlg = $('#modal');
   dlg.classList.toggle('modal-wide', wide);
   $('#modal-title').textContent = title;
@@ -37,6 +37,9 @@ export function modal({ title, body, actions, wide = false }) {
   const bar = $('#modal-actions');
   bar.replaceChildren();
   let result = null;
+  const close = (v) => { result = v; dlg.close(); };
+  const foot = $('#modal-footer'); // footer：(close) => Node，用於視窗底部的連結等
+  foot.replaceChildren(...[footer?.(close)].filter(Boolean));
   actions.forEach((a, i) => {
     const b = el('button', { type: 'button', class: 'btn ' + (a.cls || ''), textContent: a.label });
     if (i === actions.length - 1) b.dataset.primary = '1';

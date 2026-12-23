@@ -10,6 +10,8 @@ export const S = {
     selectedTeamId: null,    // 目前選取的隊伍（點擊角色時加入／移除的目標）
     detailTeamId: null,
     overviewSetId: null,     // 全編隊頁檢視的隊伍組合
+    rulesDraft: null,        // 組合規則設定頁的編輯草稿 { name, rules }
+    rulesBase: '',           // 草稿開啟時的 JSON 快照（用來判斷是否有未儲存的變更）
     exportSel: new Set(),    // 管理帳號頁勾選的 UID
     filter: createFilter(),        // 主畫面角色列表篩選
     rosterFilter: createFilter(),  // 管理持有狀況頁的篩選（與角色列表各自獨立）

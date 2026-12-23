@@ -23,14 +23,27 @@ function sanitizeTeam(raw, i) {
   return { id: str(raw?.id) || newId('t'), name: str(raw?.name) || `隊伍 ${i + 1}`, note: typeof raw?.note === 'string' ? raw.note : '', slots };
 }
 
+export const defaultRules = () => ({ maxUses: 1, unlimited: false, bannedElements: [], bannedPaths: [], trial: [], exempt: [] });
+const strList = (v) => [...new Set((Array.isArray(v) ? v : []).map(str).filter(Boolean))];
+const idList = (v) => [...new Set((Array.isArray(v) ? v : []).map(toCharId).filter((x) => x !== null))];
+
+/** 規則：maxUses（≥1）、unlimited、禁用屬性／命途（名稱）、試用角色／不受禁用規則束縛的角色（id）。
+ *  舊資料只有 allowDuplicate：true → 不限次數，false → 每角色 1 次。 */
+export function sanitizeRules(raw, legacyAllowDuplicate = false) {
+  const r = raw && typeof raw === 'object' ? raw : {};
+  const n = Math.floor(Number(r.maxUses));
+  return {
+    maxUses: Number.isFinite(n) && n >= 1 ? Math.min(n, 99) : 1,
+    unlimited: raw && typeof raw === 'object' ? r.unlimited === true : legacyAllowDuplicate === true,
+    bannedElements: strList(r.bannedElements), bannedPaths: strList(r.bannedPaths),
+    trial: idList(r.trial), exempt: idList(r.exempt),
+  };
+}
+
 function sanitizeTeamSet(raw, i) {
-  const allowDuplicate = raw?.allowDuplicate === true;
+  // 規則可事後修改，隊伍可能暫時不符規則（畫面以警示標示），因此載入時不做跨隊伍去重
   const teams = (Array.isArray(raw?.teams) ? raw.teams : []).map(sanitizeTeam);
-  if (!allowDuplicate) {
-    const seen = new Set(); // 不重複組合：跨隊伍也不得重複
-    for (const t of teams) t.slots = t.slots.map((id) => (id === null || seen.has(id) ? null : (seen.add(id), id)));
-  }
-  return { id: str(raw?.id) || newId('ts'), name: str(raw?.name) || `組合 ${i + 1}`, allowDuplicate, teams };
+  return { id: str(raw?.id) || newId('ts'), name: str(raw?.name) || `組合 ${i + 1}`, rules: sanitizeRules(raw?.rules, raw?.allowDuplicate), teams };
 }
 
 /** 驗證持有狀況：{ 角色id: 星魂0~6 }；角色 id 即使已不在 characters.json 也保留 */
@@ -52,13 +65,13 @@ export function sanitizeAccount(raw) {
   const roster = sanitizeRoster(raw?.roster);
   const teamSets = (Array.isArray(raw?.teamSets) ? raw.teamSets : []).map(sanitizeTeamSet);
   const active = teamSets.some((t) => t.id === raw?.activeTeamSetId) ? raw.activeTeamSetId : (teamSets[0]?.id ?? null);
-  return { uid, name: str(raw?.name) || '未命名帳號', server: str(raw?.server), roster, teamSets, activeTeamSetId: active };
+  return { uid, name: str(raw?.name) || '未命名帳號', server: str(raw?.server), roster, favorites: idList(raw?.favorites), teamSets, activeTeamSetId: active };
 }
 
 export function createAccount({ uid, name, server }) {
   return sanitizeAccount({
     uid, name, server, roster: {},
-    teamSets: [{ id: newId('ts'), name: '預設組合', allowDuplicate: false, teams: [] }],
+    teamSets: [{ id: newId('ts'), name: '預設組合', rules: defaultRules(), teams: [] }],
   });
 }
 
