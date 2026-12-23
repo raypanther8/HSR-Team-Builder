@@ -1,0 +1,12 @@
+{
+  "name": "每角色最多 2 次",
+  "description": "同一角色在整個組合中最多使用 2 次（單隊內仍不可重複）。",
+  "rules": {
+    "maxUses": 2,
+    "unlimited": false,
+    "bannedElements": [],
+    "bannedPaths": [],
+    "trial": [],
+    "exempt": []
+  }
+}
