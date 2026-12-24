@@ -3,7 +3,7 @@ import { S, activeAccount, activeTeamSet, selectedTeam, ownedLevel } from './sta
 import { D, getChar, iconUrl } from './data.js';
 import { applyFilter, sortChars } from './filters.js';
 import { charStatus } from './status.js';
-import { isExclusive, usageCounts, violation, ruleLabel } from './teams.js';
+import { isExclusive, isBanned, usageCounts, violation, ruleLabel } from './teams.js';
 import { mdToHtml } from './markdown.js';
 import { $, $$, el } from './dom.js';
 
@@ -53,8 +53,9 @@ function barFor(ch, st) {
   return bar;
 }
 
-/** 建立角色卡（角色列表、持有狀況頁、挑選視窗共用）。st：持有狀況顯示，null＝不顯示 */
-export function createCharCard(ch, { tag = 'button', st = null, lit = true, top = false } = {}) {
+/** 建立角色卡。variant：'pool'＝主畫面角色列表（上下黑色橫幅，st 為持有狀況）｜'plain'＝管理持有狀況頁、角色挑選視窗
+ *  （整張圖片，疊加左上屬性、左下命途圖標，不顯示持有狀況） */
+export function createCharCard(ch, { tag = 'button', st = null, lit = true, variant = 'pool' } = {}) {
   const n = el(tag, { class: 'char' + (lit ? ' is-owned' : '') });
   if (tag === 'button') n.type = 'button';
   n.dataset.id = ch.id;
@@ -62,9 +63,18 @@ export function createCharCard(ch, { tag = 'button', st = null, lit = true, top 
   n.setAttribute('aria-label', ch.name);
   const img = el('img', { class: 'char-img', draggable: false });
   bindImg(img, n, ch);
-  n.append(img, barFor(ch, st));
-  if (top) { n.classList.add('has-top'); n.append(el('div', { class: 'char-top' })); } // 圖片上方的黑色橫幅（不覆蓋圖片）
+  n.append(img);
+  if (variant === 'plain') { n.classList.add('is-plain'); n.append(...overlayIcons(ch)); }
+  else { n.append(barFor(ch, st)); n.classList.add('has-top'); n.append(el('div', { class: 'char-top' })); } // 圖片上方的黑色橫幅（不覆蓋圖片）
   return n;
+}
+
+/** 疊加在圖片上的屬性（左上）與命途（左下）圖標 */
+function overlayIcons(ch) {
+  const e = elementIcon(ch.element), p = pathIcon(ch.path);
+  e.classList.add('ov', 'ov-tl');
+  p.classList.add('ov', 'ov-bl');
+  return [e, p];
 }
 
 /** 上方橫幅的「剩餘次數 n/m」：m＝可用次數上限、n＝剩餘（超出為負值，紅底）；不限次數不顯示 */
@@ -83,21 +93,21 @@ function warnBadge(kind) {
 }
 
 /** 篩選 + 排序（持有優先 → 常用角色優先 → 星級高到低 → 屬性順序 → 角色 id 倒序） */
-const visibleChars = (filter) =>
-  sortChars(applyFilter(D.chars, filter, ownedLevel), ownedLevel, new Map(D.elements.map((e, i) => [e.name, i])), new Set(activeAccount()?.favorites ?? []));
+const visibleChars = (filter, { bannedLast = false } = {}) => {
+  const set = bannedLast ? activeTeamSet() : null; // 僅主畫面角色列表：被目前組合禁用的角色排最後（優先級最高）
+  return sortChars(applyFilter(D.chars, filter, ownedLevel), ownedLevel, new Map(D.elements.map((e, i) => [e.name, i])),
+    new Set(activeAccount()?.favorites ?? []), (ch) => !!set && isBanned(set, ch));
+};
 
-/** 隊伍槽位：同角色卡樣式。top＝主畫面隊伍槽位：圖片上方有黑色橫幅（左：警示圖標；右：剩餘次數）。
- *  不符規則者顯示警示圖標。counts 可傳入以避免重複計算 */
-export function fillSlot(slot, id, drag = false, counts = null, top = false) {
-  slot.className = 'slot' + (top ? ' has-top' : '');
+/** 隊伍槽位（主畫面、全編隊頁、詳細資訊頁共用）：整張圖片，左上屬性、左下命途、右下持有狀況（黑底白字；試用為紅底白字），
+ *  右上為警示圖標（不符規則時顯示，其餘為預留空間）。counts 可傳入以避免重複計算 */
+export function fillSlot(slot, id, drag = false, counts = null) {
+  slot.className = 'slot';
   slot.replaceChildren();
   slot.removeAttribute('title');
   slot.draggable = false;
-  const banner = top ? el('div', { class: 'char-top' }) : null;
-  if (id == null) return; // 空槽位不顯示橫幅（仍維持相同高度）
-  if (banner) slot.append(banner);
+  if (id == null) return;
   const ch = getChar(id);
-  const set = activeTeamSet();
   if (ch.na) { // 已不在 characters.json：保留紀錄並標示 N/A
     slot.classList.add('is-na');
     slot.append(el('span', { class: 'na-text', textContent: 'N/A' }));
@@ -108,14 +118,12 @@ export function fillSlot(slot, id, drag = false, counts = null, top = false) {
     slot.classList.toggle('is-unlit', !st.lit);
     const img = el('img', { class: 'char-img', draggable: false });
     bindImg(img, slot, ch);
-    slot.append(img, barFor(ch, st));
+    slot.append(img, ...overlayIcons(ch), el('span', { class: 'ov-status ' + st.cls, textContent: st.text }));
     const lvl = ownedLevel(id);
     slot.title = `${ch.name}（${lvl !== null ? `星魂 ${lvl}` : st.trial ? '試用' : '未持有'}）`;
-    const c = counts ?? (set ? usageCounts(set) : null);
-    const v = set ? violation(set, id, c) : null;
-    if (v) { const w = warnBadge(v); if (banner) banner.append(w); else slot.append(w); }
-    const u = banner ? usageText(set, c, id) : null;
-    if (u) banner.append(u);
+    const set = activeTeamSet();
+    const v = set ? violation(set, id, counts ?? usageCounts(set)) : null;
+    if (v) slot.append(warnBadge(v));
   }
   slot.draggable = drag;
 }
@@ -131,7 +139,7 @@ export function renderHeader() {
 }
 
 export function renderPool() {
-  const list = visibleChars(S.ui.filter);
+  const list = visibleChars(S.ui.filter, { bannedLast: true });
   const set = activeTeamSet();
   const counts = set ? usageCounts(set) : null;
   // 每角色 1 次的組合：任何隊伍中的角色都標示為「已加入」；其他規則：僅標示目前選取隊伍中的角色
@@ -142,7 +150,7 @@ export function renderPool() {
   const frag = document.createDocumentFragment();
   for (const ch of list) {
     const st = charStatus(ch.id, 'pool');
-    const n = createCharCard(ch, { st, lit: st.lit, top: true });
+    const n = createCharCard(ch, { st, lit: st.lit });
     n.classList.toggle('in-team', inTeam.has(ch.id));
     n.draggable = drag;
     const banner = $('.char-top', n);
@@ -172,7 +180,7 @@ export function renderTeams() {
     n.dataset.teamId = t.id;
     n.classList.toggle('is-selected', t.id === S.ui.selectedTeamId);
     $('.team-name', n).textContent = t.name;
-    $$('.slot', n).forEach((s, k) => fillSlot(s, t.slots[k], drag, counts, true));
+    $$('.slot', n).forEach((s, k) => fillSlot(s, t.slots[k], drag, counts));
     $('[data-action="team-up"]', n).disabled = i === 0;
     $('[data-action="team-down"]', n).disabled = i === set.teams.length - 1;
     frag.append(n);
@@ -204,13 +212,13 @@ function updateSummary(box, filter, key, items) {
   box.classList.toggle('has-value', picked.length > 0);
 }
 
-export function buildFilterBar(host, filter, onChange) {
+export function buildFilterBar(host, filter, onChange, { owned = true } = {}) {
   const text = el('input', { class: 'field', type: 'search', placeholder: '文字搜尋', autocomplete: 'off' });
   text.setAttribute('aria-label', '文字搜尋');
   text.addEventListener('input', () => { filter.text = text.value; onChange(); });
   const rarityItems = [...new Set(D.chars.map((c) => c.rarity).filter((r) => r > 0))].sort((a, b) => b - a)
     .map((r) => ({ name: `${r} 星`, value: r })); // 選項由 characters.json 的 rarity 自動產生
-  const groups = [['命途', D.paths, 'paths'], ['屬性', D.elements, 'elements'], ['星級', rarityItems, 'rarities'], ['持有狀況', OWNED_ITEMS, 'owned']];
+  const groups = [['命途', D.paths, 'paths'], ['屬性', D.elements, 'elements'], ['星級', rarityItems, 'rarities'], ...(owned ? [['持有狀況', OWNED_ITEMS, 'owned']] : [])];
   const boxes = groups.map(([label, items, key]) => {
     const box = el('details', { class: 'ms', dataset: { label } }, el('summary'), el('div', { class: 'ms-menu' }));
     $('.ms-menu', box).replaceChildren(...items.map((it) => {
@@ -257,7 +265,7 @@ export function renderRoster() {
     const n = cloneTpl('#tpl-roster-card');
     n.dataset.id = ch.id;
     $('.roster-name', n).textContent = ch.name;
-    const c = createCharCard(ch, { tag: 'div', lit: false });
+    const c = createCharCard(ch, { tag: 'div', lit: false, variant: 'plain' });
     c.classList.add('char-static');
     $('.roster-who', n).prepend(c);
     updateRosterCard(n);
@@ -406,8 +414,7 @@ export function renderRules() {
   chipArea('#rule-trial', r.trial, 'trial');
   chipArea('#rule-exempt', r.exempt, 'exempt');
   const sel = $('#rule-template');
-  sel.replaceChildren(el('option', { value: '', textContent: '選擇範本…' }), ...D.templates.map((t, i) => el('option', { value: String(i), textContent: t.name })));
-  $('#rule-template-desc').textContent = '';
+  sel.replaceChildren(el('option', { value: '', textContent: '選擇範本…' }), ...D.templates.map((t, i) => el('option', { value: String(i), textContent: t.name, title: t.description })));
   updateRulesDirty();
 }
 

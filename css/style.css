@@ -623,3 +623,36 @@ select.field option { background: #0b1535; color: var(--text); }
 /* 上方橫幅字級再縮小一些，避免「剩餘次數 n/m」在窄槽位被裁切 */
 .char-top { gap: 2px; padding: 0 2px; font-size: max(6.5px, calc(var(--cell) * .1)); }
 .use-text { padding: 0 2px; }
+
+/* ═══════════ v4：槽位與持有狀況頁改為疊加圖標；規則頁三大區塊版面 ═══════════ */
+/* 疊加在圖片上的圖標：左上屬性、左下命途 */
+.bar-ico.ov { position: absolute; z-index: 2; width: 26%; height: auto; aspect-ratio: 1; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .75)); }
+.ov-tl { left: 3px; top: 3px; }
+.ov-bl { left: 3px; bottom: 3px; }
+.bar-el.is-fallback.ov { font-size: calc(var(--cell) * .13); }
+.slot .char-img, .char.is-plain .char-img { top: 0; height: 100%; }          /* 整張圖片，不再保留橫條空間 */
+.slot.is-missing-img::before, .char.is-plain.is-missing-img::before { inset: 0; }
+/* 槽位右下：持有狀況（黑底白字；試用紅底白字）；右上：警示圖標 */
+.ov-status {
+  position: absolute; right: 3px; bottom: 3px; z-index: 2; padding: 1px 5px; border-radius: 4px;
+  font-size: max(8px, calc(var(--cell) * .15)); font-weight: 700; line-height: 1.25; color: #fff; background: #000;
+}
+.ov-status.is-trial { background: #d93a3a; }
+.slot .warn-badge { left: auto; right: 3px; top: 3px; }
+.slot.is-na .na-text { margin: auto; }
+
+/* 規則頁：標題下方「名稱＋範本」，其下左右兩欄，盡量不需捲動 */
+.rules-body { padding-top: 0; }
+.rules-form { display: grid; gap: 12px; max-width: 1180px; margin: 0 auto; }
+.rule-panel { padding: 12px 16px; background: rgba(9, 18, 44, .72); border: 1px solid var(--gold-line); border-radius: 12px; }
+.rule-top { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.rule-field { display: grid; gap: 6px; font-size: .95rem; color: var(--gold); }
+.rule-field .field { max-width: none; }
+.rule-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
+.rule-cols .rule-panel { display: grid; gap: 14px; }
+.rule-sec h3 { margin-bottom: 6px; font-size: 1rem; }
+.rule-hint { margin-top: 4px; font-size: .8rem; }
+.toggle-btn { padding: .3em .75em; font-size: .9rem; }
+.chip-area { max-height: 150px; overflow: auto; }
+@media (max-width: 860px) { .rule-top, .rule-cols { grid-template-columns: 1fr; } }
+@media (max-height: 520px) { .rule-panel { padding: 8px 10px; } .rules-form { gap: 8px; } }

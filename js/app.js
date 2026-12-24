@@ -186,9 +186,8 @@ function pickCharacters(title, initial) {
   const grid = el('div', { class: 'picker-grid' });
   const order = new Map(D.elements.map((e, i) => [e.name, i]));
   const draw = () => {
-    grid.replaceChildren(...sortChars(applyFilter(D.chars, filter, ownedLevel), ownedLevel, order, new Set(activeAccount()?.favorites ?? [])).map((ch) => {
-      const st = charStatus(ch.id, 'pool');
-      const n = V.createCharCard(ch, { st, lit: st.lit });
+    grid.replaceChildren(...sortChars(applyFilter(D.chars, filter, () => null), () => null, order).map((ch) => {
+      const n = V.createCharCard(ch, { variant: 'plain' }); // 外觀同管理持有狀況頁：全亮、只顯示命途與屬性
       n.classList.toggle('is-picked', sel.has(ch.id));
       n.addEventListener('click', () => {
         if (sel.has(ch.id)) sel.delete(ch.id); else sel.add(ch.id);
@@ -199,7 +198,7 @@ function pickCharacters(title, initial) {
     }));
     count.textContent = `已選擇 ${sel.size} 名（點擊角色切換選取）`;
   };
-  V.buildFilterBar(host, filter, draw);
+  V.buildFilterBar(host, filter, draw, { owned: false }); // 挑選視窗不顯示持有狀況，也沒有持有狀況篩選
   draw();
   return modal({
     title, wide: true, body: [host, count, grid],
@@ -220,7 +219,7 @@ function saveRules() {
   persist();
   S.ui.rulesBase = JSON.stringify(d);
   V.renderRules();
-  toast('已儲存並套用規則');
+  toast('已套用規則');
   return true;
 }
 
@@ -239,16 +238,11 @@ async function rulesAction(a, btn) {
     const res = await pickCharacters(g === 'trial' ? '選擇試用角色' : '選擇不受禁用規則束縛的角色', r[g]);
     if (!res) return;
     r[g] = res;
-  } else if (a === 'rule-apply-template') {
-    const t = D.templates[Number($('#rule-template').value)];
-    if (!t || $('#rule-template').value === '') return toast('請先選擇範本');
-    d.rules = clone(t.rules);
-    toast(`已套用範本「${t.name}」（尚未儲存）`);
   } else if (a === 'rules-cancel') {
     if (!V.isRulesDirty()) return toast('沒有需要取消的更動');
     S.ui.rulesDraft = JSON.parse(S.ui.rulesBase);
     toast('已取消更動');
-  } else if (a === 'rules-save') { saveRules(); return; }
+  } else if (a === 'rules-save') { if (saveRules()) closeOverlay(); return; } // 套用並退出：回到編隊主畫面
   V.renderRules();
 }
 
@@ -567,7 +561,14 @@ function bindEvents() {
   });
   $('#rule-max').addEventListener('change', () => V.renderRules());
   $('#rule-unlimited').addEventListener('change', (e) => { if (S.ui.rulesDraft) { S.ui.rulesDraft.rules.unlimited = e.target.checked; V.renderRules(); } });
-  $('#rule-template').addEventListener('change', (e) => { $('#rule-template-desc').textContent = D.templates[Number(e.target.value)]?.description ?? ''; });
+  $('#rule-template').addEventListener('change', (e) => { // 選擇範本即套用：規則與組合名稱都改為範本內容（尚未儲存）
+    const t = D.templates[Number(e.target.value)];
+    if (!t || !S.ui.rulesDraft) return;
+    S.ui.rulesDraft.rules = clone(t.rules);
+    S.ui.rulesDraft.name = t.name;
+    V.renderRules();
+    toast('已套用範本');
+  });
 
   // 隊伍詳細資訊
   $('#detail-name').addEventListener('input', (e) => { const t = V.detailTeam(); if (t) { t.name = e.target.value; persist(); } });

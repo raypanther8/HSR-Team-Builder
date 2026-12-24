@@ -12,11 +12,13 @@ export function applyFilter(chars, f, ownedLevel) {
     (!f.owned.size || f.owned.has(ownedLevel(c.id) === null ? 'unowned' : 'owned')));
 }
 
-/** 顯示排序：持有者在前 → 常用角色在前 → 星級高到低 → 屬性順序（elements_and_paths.json）→ 角色 id 倒序
- *  elementOrder：Map(屬性名稱 → 順序)；favs：常用角色 id 的 Set */
-export function sortChars(chars, ownedLevel, elementOrder, favs = new Set()) {
+/** 顯示排序：（被禁用者排最後）→ 持有者在前 → 常用角色在前 → 星級高到低 → 屬性順序（elements_and_paths.json）→ 角色 id 倒序
+ *  elementOrder：Map(屬性名稱 → 順序)；favs：常用角色 id 的 Set；banned(ch)：是否被目前組合規則禁用（僅主畫面角色列表使用） */
+export function sortChars(chars, ownedLevel, elementOrder, favs = new Set(), banned = () => false) {
   const rank = (c) => (elementOrder.has(c.element) ? elementOrder.get(c.element) : Infinity);
   return [...chars].sort((a, b) => {
+    const ba = banned(a) ? 1 : 0, bb = banned(b) ? 1 : 0;
+    if (ba !== bb) return ba - bb;
     const oa = ownedLevel(a.id) === null ? 1 : 0, ob = ownedLevel(b.id) === null ? 1 : 0;
     if (oa !== ob) return oa - ob;
     const fa = favs.has(a.id) ? 0 : 1, fb = favs.has(b.id) ? 0 : 1;

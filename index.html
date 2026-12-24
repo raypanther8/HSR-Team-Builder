@@ -150,55 +150,57 @@
       <button type="button" class="btn btn-back" data-action="back">‹ 返回</button>
       <h2>組合規則設定</h2>
     </header>
-    <div class="overlay-body">
+    <div class="overlay-body rules-body">
       <div class="rules-form">
-        <section class="rule-sec">
-          <h3>套用規則範本</h3>
-          <div class="rule-row">
+        <section class="rule-panel rule-top">
+          <label class="rule-field"><span>組合名稱</span>
+            <input type="text" id="rule-name" class="field" maxlength="40" autocomplete="off">
+          </label>
+          <label class="rule-field"><span>選擇範本（選擇後立即套用）</span>
             <select id="rule-template" class="field" aria-label="規則範本"></select>
-            <button type="button" class="btn btn-sm" data-action="rule-apply-template">套用範本</button>
+          </label>
+        </section>
+        <div class="rule-cols">
+          <div class="rule-panel">
+            <section class="rule-sec">
+              <h3>角色可重複使用的次數</h3>
+              <div class="rule-row">
+                <div class="num-ctl">
+                  <button type="button" class="step-btn" data-action="rule-max-minus" aria-label="減少次數">−</button>
+                  <input type="number" id="rule-max" class="num-input" min="1" max="99" step="1" aria-label="可重複使用次數">
+                  <button type="button" class="step-btn" data-action="rule-max-plus" aria-label="增加次數">+</button>
+                </div>
+                <label class="check-row"><input type="checkbox" id="rule-unlimited"> 不限次數</label>
+              </div>
+              <p class="rule-hint">最少 1 次（即不重複）。單支隊伍內仍不可重複同一角色。</p>
+            </section>
+            <section class="rule-sec">
+              <h3>禁用屬性（可複選）</h3>
+              <div id="rule-elements" class="toggle-grid"></div>
+            </section>
+            <section class="rule-sec">
+              <h3>禁用命途（可複選）</h3>
+              <div id="rule-paths" class="toggle-grid"></div>
+            </section>
           </div>
-          <p id="rule-template-desc" class="rule-hint"></p>
-        </section>
-        <section class="rule-sec">
-          <h3>1. 組合名稱</h3>
-          <input type="text" id="rule-name" class="field" maxlength="40" autocomplete="off">
-        </section>
-        <section class="rule-sec">
-          <h3>2. 角色可重複使用的次數</h3>
-          <div class="rule-row">
-            <div class="num-ctl">
-              <button type="button" class="step-btn" data-action="rule-max-minus" aria-label="減少次數">−</button>
-              <input type="number" id="rule-max" class="num-input" min="1" max="99" step="1" aria-label="可重複使用次數">
-              <button type="button" class="step-btn" data-action="rule-max-plus" aria-label="增加次數">+</button>
-            </div>
-            <label class="check-row"><input type="checkbox" id="rule-unlimited"> 不限次數</label>
+          <div class="rule-panel">
+            <section class="rule-sec">
+              <h3>試用角色（可複選）</h3>
+              <div id="rule-trial" class="chip-area"></div>
+              <p class="rule-hint">未持有也不會變暗，持有狀況處顯示紅底「試用」；若同時持有，優先顯示星魂。</p>
+            </section>
+            <section class="rule-sec">
+              <h3>不受禁用規則束縛的角色（可複選）</h3>
+              <div id="rule-exempt" class="chip-area"></div>
+            </section>
           </div>
-          <p class="rule-hint">最少 1 次（即每個角色只能使用一次）。單支隊伍內仍不可重複同一角色。</p>
-        </section>
-        <section class="rule-sec">
-          <h3>3. 禁用屬性（可複選）</h3>
-          <div id="rule-elements" class="toggle-grid"></div>
-        </section>
-        <section class="rule-sec">
-          <h3>4. 禁用命途（可複選）</h3>
-          <div id="rule-paths" class="toggle-grid"></div>
-        </section>
-        <section class="rule-sec">
-          <h3>5. 試用角色（可複選）</h3>
-          <div id="rule-trial" class="chip-area"></div>
-          <p class="rule-hint">試用角色即使未持有也不會變暗，並於持有狀況處顯示紅底「試用」；若同時持有，優先顯示星魂。</p>
-        </section>
-        <section class="rule-sec">
-          <h3>6. 不受禁用規則束縛的角色（可複選）</h3>
-          <div id="rule-exempt" class="chip-area"></div>
-        </section>
+        </div>
       </div>
     </div>
     <footer class="overlay-foot rules-foot">
       <span id="rules-dirty" class="rules-dirty" hidden>● 有未儲存的變更</span>
       <button type="button" class="btn" data-action="rules-cancel">取消更動</button>
-      <button type="button" class="btn btn-gold" data-action="rules-save">儲存並套用</button>
+      <button type="button" class="btn btn-gold" data-action="rules-save">套用並退出</button>
     </footer>
   </div>
 </section>
