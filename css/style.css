@@ -17,7 +17,8 @@
   --cyan: #37d6f0;
   --danger: #e2675f;
   --r: 12px;
-  --cell: 76px;   /* 角色 icon 寬度固定：視窗縮小時優先維持大小一致 */
+  --cell-base: 76px;              /* 角色 icon 基準寬度：固定值，視窗縮小時優先維持大小一致 */
+  --cell: var(--cell-base);
   --font: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
   --sky:
     radial-gradient(1.5px 1.5px at 12% 22%, rgba(255,255,255,.85) 50%, transparent 52%),
@@ -357,7 +358,7 @@ textarea.field { resize: vertical; }
 
 /* ───── 手機橫式 / 低高度 ───── */
 @media (max-height: 520px) {
-  :root { --cell: 54px; }
+  :root { --cell-base: 54px; }
   .topbar { padding: 6px 12px 6px; }
   .btn-nav { font-size: .85rem; padding: .35em 1em; }
   .account-info { padding: 3px 10px; border-radius: 9px; }
@@ -597,3 +598,28 @@ select.field option { background: #0b1535; color: var(--text); }
   .team-add { padding: .45em; font-size: .9rem; margin-bottom: 8px; }
   .modal { padding: 14px 16px; }
 }
+
+/* ═══════════ v3：角色列表 icon 放大 1.25 倍、上方黑色橫幅、持有狀況白底黑字 ═══════════ */
+#char-grid { --cell: calc(var(--cell-base) * 1.25); }
+.char.has-top, .slot.has-top { aspect-ratio: 5 / 7; }          /* 上橫幅 16%＋圖片 64%＋下橫條 20% */
+.has-top .char-img { top: 16%; height: 64%; }
+.has-top .char-bar { height: 20%; }
+.char-top {
+  position: absolute; left: 0; right: 0; top: 0; height: 16%; z-index: 1; overflow: hidden;
+  display: flex; align-items: center; gap: 3px; padding: 0 3px; background: #000;
+  font-size: max(7px, calc(var(--cell) * .115));
+}
+.char-top .fav-badge { position: static; flex: none; width: auto; height: 90%; aspect-ratio: 1; font-size: .95em; box-shadow: none; }
+.char-top .warn-badge { position: static; flex: none; width: auto; height: 92%; aspect-ratio: 1; filter: none; }
+.char-top .warn-badge.is-fallback { font-size: .9em; }
+.use-text { flex: 0 1 auto; min-width: 0; margin-left: auto; padding: 0 3px; overflow: hidden; border-radius: 3px; color: #fff; white-space: nowrap; line-height: 1.35; }
+.use-text.is-over { background: #d93a3a; }
+.char.has-top.is-missing-img::before, .slot.has-top.is-missing-img::before { inset: 16% 0 20% 0; }
+.slot.is-na .na-text { margin: auto; }
+/* 持有狀況：白色方框底＋黑字（試用維持紅底白字） */
+.char-bar .char-eid { padding: 1px 4px; color: #000; background: #fff; border-radius: 4px; }
+.char-bar .char-eid.is-none { color: #000; }
+.char-bar .char-eid.is-trial { color: #fff; background: #d93a3a; }
+/* 上方橫幅字級再縮小一些，避免「剩餘次數 n/m」在窄槽位被裁切 */
+.char-top { gap: 2px; padding: 0 2px; font-size: max(6.5px, calc(var(--cell) * .1)); }
+.use-text { padding: 0 2px; }

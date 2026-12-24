@@ -54,7 +54,7 @@ function barFor(ch, st) {
 }
 
 /** 建立角色卡（角色列表、持有狀況頁、挑選視窗共用）。st：持有狀況顯示，null＝不顯示 */
-export function createCharCard(ch, { tag = 'button', st = null, lit = true } = {}) {
+export function createCharCard(ch, { tag = 'button', st = null, lit = true, top = false } = {}) {
   const n = el(tag, { class: 'char' + (lit ? ' is-owned' : '') });
   if (tag === 'button') n.type = 'button';
   n.dataset.id = ch.id;
@@ -63,7 +63,15 @@ export function createCharCard(ch, { tag = 'button', st = null, lit = true } = {
   const img = el('img', { class: 'char-img', draggable: false });
   bindImg(img, n, ch);
   n.append(img, barFor(ch, st));
+  if (top) { n.classList.add('has-top'); n.append(el('div', { class: 'char-top' })); } // 圖片上方的黑色橫幅（不覆蓋圖片）
   return n;
+}
+
+/** 上方橫幅的「剩餘次數 n/m」：m＝可用次數上限、n＝剩餘（超出為負值，紅底）；不限次數不顯示 */
+function usageText(set, counts, id) {
+  if (!set || set.rules.unlimited) return null;
+  const limit = set.rules.maxUses, rem = limit - (counts.get(id) ?? 0);
+  return el('span', { class: 'use-text' + (rem < 0 ? ' is-over' : ''), textContent: `剩餘次數 ${rem}/${limit}` });
 }
 
 function warnBadge(kind) {
@@ -74,21 +82,25 @@ function warnBadge(kind) {
   return img;
 }
 
-/** 篩選 + 排序（持有優先 → 星級高到低 → 屬性順序 → 同屬性依 characters.json 倒序） */
+/** 篩選 + 排序（持有優先 → 常用角色優先 → 星級高到低 → 屬性順序 → 角色 id 倒序） */
 const visibleChars = (filter) =>
-  sortChars(applyFilter(D.chars, filter, ownedLevel), ownedLevel, new Map(D.elements.map((e, i) => [e.name, i])));
+  sortChars(applyFilter(D.chars, filter, ownedLevel), ownedLevel, new Map(D.elements.map((e, i) => [e.name, i])), new Set(activeAccount()?.favorites ?? []));
 
-/** 隊伍槽位：同角色卡樣式；不符規則者於左上角顯示警示圖標。counts 可傳入以避免重複計算 */
-export function fillSlot(slot, id, drag = false, counts = null) {
-  slot.className = 'slot';
+/** 隊伍槽位：同角色卡樣式。top＝主畫面隊伍槽位：圖片上方有黑色橫幅（左：警示圖標；右：剩餘次數）。
+ *  不符規則者顯示警示圖標。counts 可傳入以避免重複計算 */
+export function fillSlot(slot, id, drag = false, counts = null, top = false) {
+  slot.className = 'slot' + (top ? ' has-top' : '');
   slot.replaceChildren();
   slot.removeAttribute('title');
   slot.draggable = false;
-  if (id == null) return;
+  const banner = top ? el('div', { class: 'char-top' }) : null;
+  if (id == null) return; // 空槽位不顯示橫幅（仍維持相同高度）
+  if (banner) slot.append(banner);
   const ch = getChar(id);
+  const set = activeTeamSet();
   if (ch.na) { // 已不在 characters.json：保留紀錄並標示 N/A
     slot.classList.add('is-na');
-    slot.textContent = 'N/A';
+    slot.append(el('span', { class: 'na-text', textContent: 'N/A' }));
     slot.title = `角色 ID ${id} 已不在資料庫中`;
   } else {
     const st = charStatus(id, 'slot');
@@ -99,9 +111,11 @@ export function fillSlot(slot, id, drag = false, counts = null) {
     slot.append(img, barFor(ch, st));
     const lvl = ownedLevel(id);
     slot.title = `${ch.name}（${lvl !== null ? `星魂 ${lvl}` : st.trial ? '試用' : '未持有'}）`;
-    const set = activeTeamSet();
-    const v = set ? violation(set, id, counts ?? usageCounts(set)) : null;
-    if (v) slot.append(warnBadge(v));
+    const c = counts ?? (set ? usageCounts(set) : null);
+    const v = set ? violation(set, id, c) : null;
+    if (v) { const w = warnBadge(v); if (banner) banner.append(w); else slot.append(w); }
+    const u = banner ? usageText(set, c, id) : null;
+    if (u) banner.append(u);
   }
   slot.draggable = drag;
 }
@@ -128,14 +142,13 @@ export function renderPool() {
   const frag = document.createDocumentFragment();
   for (const ch of list) {
     const st = charStatus(ch.id, 'pool');
-    const n = createCharCard(ch, { st, lit: st.lit });
+    const n = createCharCard(ch, { st, lit: st.lit, top: true });
     n.classList.toggle('in-team', inTeam.has(ch.id));
     n.draggable = drag;
-    if (favs.has(ch.id)) n.append(el('span', { class: 'fav-badge', title: '常用角色', textContent: '★' })); // 左上：常用角色
-    if (set && !set.rules.unlimited) { // 右上：已用次數／可用次數（超出上限為紅底；不限次數不顯示）
-      const used = counts.get(ch.id) ?? 0, limit = set.rules.maxUses;
-      n.append(el('span', { class: 'use-badge' + (used > limit ? ' is-over' : ''), textContent: `${used}/${limit}` }));
-    }
+    const banner = $('.char-top', n);
+    if (favs.has(ch.id)) banner.append(el('span', { class: 'fav-badge', title: '常用角色', textContent: '★' })); // 左：常用角色
+    const u = usageText(set, counts, ch.id); // 右：剩餘次數 n/m
+    if (u) banner.append(u);
     frag.append(n);
   }
   $('#char-grid').replaceChildren(frag);
@@ -159,7 +172,7 @@ export function renderTeams() {
     n.dataset.teamId = t.id;
     n.classList.toggle('is-selected', t.id === S.ui.selectedTeamId);
     $('.team-name', n).textContent = t.name;
-    $$('.slot', n).forEach((s, k) => fillSlot(s, t.slots[k], drag, counts));
+    $$('.slot', n).forEach((s, k) => fillSlot(s, t.slots[k], drag, counts, true));
     $('[data-action="team-up"]', n).disabled = i === 0;
     $('[data-action="team-down"]', n).disabled = i === set.teams.length - 1;
     frag.append(n);

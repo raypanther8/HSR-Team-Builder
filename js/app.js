@@ -186,7 +186,7 @@ function pickCharacters(title, initial) {
   const grid = el('div', { class: 'picker-grid' });
   const order = new Map(D.elements.map((e, i) => [e.name, i]));
   const draw = () => {
-    grid.replaceChildren(...sortChars(applyFilter(D.chars, filter, ownedLevel), ownedLevel, order).map((ch) => {
+    grid.replaceChildren(...sortChars(applyFilter(D.chars, filter, ownedLevel), ownedLevel, order, new Set(activeAccount()?.favorites ?? [])).map((ch) => {
       const st = charStatus(ch.id, 'pool');
       const n = V.createCharCard(ch, { st, lit: st.lit });
       n.classList.toggle('is-picked', sel.has(ch.id));

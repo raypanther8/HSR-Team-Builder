@@ -43,34 +43,44 @@ export async function loadData() {
 /** 查不到時回傳 N/A 佔位物件（紀錄不會被清除、渲染不中斷） */
 export const getChar = (id) => D.byId.get(Number(id)) ?? { id, name: 'N/A', icon: '', path: '', element: '', na: true };
 
-// ───── 規則範本：data/rule_templates/index.json 列出檔名（靜態網站無法列舉資料夾），內建兩個基本範本 ─────
+// ───── 規則範本：data/rule_template_index.json 列出 data/rule_templates/ 內的檔名（靜態網站無法列舉資料夾），內建兩個基本範本 ─────
 const BUILTIN_TEMPLATES = [
   { name: '不重複角色', description: '整個組合中，每個角色只能使用 1 次', rules: sanitizeRules({ maxUses: 1 }) },
   { name: '可重複角色（不限次數）', description: '不同隊伍可使用相同角色（單隊內仍不可重複）', rules: sanitizeRules({ unlimited: true }) },
 ];
 
-/** trial／exempt 可寫角色名稱（建議，易讀）或角色 id；找不到的名稱會略過並於主控台警告 */
-function resolveChars(list, file) {
-  const byName = new Map(D.chars.map((c) => [c.name, c.id]));
+/** 範本一律以主鍵書寫：角色用 id（數字）；屬性／命途用 elements_and_paths.json 的 key（為相容也接受顯示名稱） */
+function resolveIds(list, file) {
   return (Array.isArray(list) ? list : []).map((x) => {
-    const id = typeof x === 'number' ? x : byName.get(String(x)) ?? (/^\d+$/.test(String(x)) ? Number(x) : null);
-    if (id === null || id === undefined) console.warn(`規則範本 ${file}：找不到角色「${x}」，已略過`);
+    const id = Number(x);
+    if (!Number.isInteger(id)) { console.warn(`規則範本 ${file}：角色需使用 id（數字），已略過「${x}」`); return null; }
+    if (!D.byId.has(id)) console.warn(`規則範本 ${file}：characters.json 中沒有 id ${id}（仍會保留）`);
     return id;
-  }).filter((v) => v !== null && v !== undefined);
+  }).filter((v) => v !== null);
+}
+
+function resolveKeys(list, items, file) {
+  const map = new Map(items.flatMap((it) => [[it.key, it.name], [it.name, it.name]]));
+  return (Array.isArray(list) ? list : []).map((x) => {
+    const name = map.get(String(x));
+    if (!name) console.warn(`規則範本 ${file}：找不到 key「${x}」，已略過`);
+    return name;
+  }).filter(Boolean);
 }
 
 export async function loadTemplates() {
   D.templates = [...BUILTIN_TEMPLATES];
   try {
-    const idx = await fetchJson('../data/rule_templates/index.json');
+    const idx = await fetchJson('../data/rule_template_index.json');
     for (const file of Array.isArray(idx?.templates) ? idx.templates : []) {
       try {
         const t = await fetchJson('../data/rule_templates/' + encodeURI(file));
         if (!t?.name) throw new Error('缺少 name');
         const r = t.rules ?? {};
         D.templates.push({ name: String(t.name), description: String(t.description ?? ''), file,
-          rules: sanitizeRules({ ...r, trial: resolveChars(r.trial, file), exempt: resolveChars(r.exempt, file) }) });
+          rules: sanitizeRules({ ...r, bannedElements: resolveKeys(r.bannedElements, D.elements, file), bannedPaths: resolveKeys(r.bannedPaths, D.paths, file),
+            trial: resolveIds(r.trial, file), exempt: resolveIds(r.exempt, file) }) });
       } catch (e) { console.warn(`規則範本 ${file} 載入失敗`, e); }
     }
-  } catch { /* 沒有範本資料夾或 index.json 時只使用內建範本 */ }
+  } catch { /* 沒有索引檔時只使用內建範本 */ }
 }

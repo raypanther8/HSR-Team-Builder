@@ -1,12 +1,12 @@
 {
   "name": "禁用火屬性（範例）",
-  "description": "示範：不重複角色、禁用火屬性與豐饒命途，姬子不受禁用規則束縛，希兒為試用角色。",
+  "description": "示範：不重複角色、禁用火屬性與豐饒命途，姬子（id 5）不受禁用規則束縛，希兒（id 23）為試用角色。",
   "rules": {
     "maxUses": 1,
     "unlimited": false,
-    "bannedElements": ["火"],
-    "bannedPaths": ["豐饒"],
-    "trial": ["希兒"],
-    "exempt": ["姬子"]
+    "bannedElements": ["fire"],
+    "bannedPaths": ["abundance"],
+    "trial": [23],
+    "exempt": [5]
   }
 }

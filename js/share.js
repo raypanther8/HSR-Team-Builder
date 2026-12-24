@@ -111,8 +111,9 @@ function drawSlot(ctx, x, y, id, im) {
   }
   ctx.font = `700 15px ${FONT}`;
   const w = Math.max(24, ctx.measureText(st.text).width + 12), h = 20;
-  if (st.cls === 'is-trial') { ctx.fillStyle = '#d93a3a'; rr(ctx, x + SW - 5 - w, by - h / 2, w, h, 5); ctx.fill(); }
-  ctx.fillStyle = st.cls === 'is-none' ? '#9ba8c8' : '#fff';
+  ctx.fillStyle = st.cls === 'is-trial' ? '#d93a3a' : '#fff'; // 持有狀況：白色方框底＋黑字；試用維持紅底白字
+  rr(ctx, x + SW - 5 - w, by - h / 2, w, h, 4); ctx.fill();
+  ctx.fillStyle = st.cls === 'is-trial' ? '#fff' : '#000';
   ctx.fillText(st.text, x + SW - 5 - w / 2, by + 1);
 }
 
@@ -167,8 +168,8 @@ export async function buildShareImage(set) {
   return new Promise((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error('toBlob 失敗'))), 'image/png'));
 }
 
-/** 可複製的隊伍文字。
- *  每隊一行：【組合名稱】隊伍名稱：角色名稱(E星魂／未持有／試用) 角色名稱(…) …
+/** 可複製的隊伍文字。第一行為【組合名稱】，之後每隊一行：
+ *  隊伍名稱：角色名稱(E星魂／未持有／試用) 角色名稱(…) …
  *  持有 → E0～E6；未持有但為試用角色 → 試用；其餘 → 未持有（持有且為試用角色時優先顯示星魂） */
 export function buildShareText(set) {
   const token = (id) => {
@@ -177,8 +178,6 @@ export function buildShareText(set) {
     const label = lvl !== null ? `E${lvl}` : set.rules.trial.includes(id) ? '試用' : '未持有';
     return `${ch.name}(${label})`;
   };
-  return set.teams.map((t) => {
-    const members = t.slots.filter((v) => v != null).map(token);
-    return `【${set.name}】${t.name}：${members.join(' ')}`;
-  }).join('\n');
+  const lines = set.teams.map((t) => `${t.name}：${t.slots.filter((v) => v != null).map(token).join(' ')}`);
+  return [`【${set.name}】`, ...lines].join('\n');
 }
