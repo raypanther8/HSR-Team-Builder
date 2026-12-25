@@ -656,3 +656,12 @@ select.field option { background: #0b1535; color: var(--text); }
 .chip-area { max-height: 150px; overflow: auto; }
 @media (max-width: 860px) { .rule-top, .rule-cols { grid-template-columns: 1fr; } }
 @media (max-height: 520px) { .rule-panel { padding: 8px 10px; } .rules-form { gap: 8px; } }
+
+/* ───── 規則頁：移除區塊外框，改以金色細線區隔三大塊 ───── */
+.rule-panel { position: relative; padding: 8px 20px; background: none; border: 0; border-radius: 0; }
+.rule-top::after, .rule-cols > .rule-panel:first-child::after { content: ""; position: absolute; pointer-events: none; opacity: .7; }
+.rule-top::after { left: 0; right: 0; bottom: -7px; height: 1px; background: linear-gradient(90deg, transparent, var(--gold) 12%, var(--gold) 88%, transparent); }   /* 名稱／範本 與下方兩欄之間 */
+.rule-cols > .rule-panel:first-child::after { top: 4px; bottom: 4px; right: -7px; width: 1px; background: linear-gradient(180deg, transparent, var(--gold) 10%, var(--gold) 90%, transparent); }   /* 左右兩欄之間 */
+@media (max-width: 860px) {
+  .rule-cols > .rule-panel:first-child::after { top: auto; left: 0; right: 0; bottom: -7px; width: auto; height: 1px; background: linear-gradient(90deg, transparent, var(--gold) 12%, var(--gold) 88%, transparent); }
+}
