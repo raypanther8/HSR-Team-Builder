@@ -306,7 +306,16 @@ README.md                     本說明（網站內「使用說明」直接讀�
 
 所有 `rules` 欄位都可省略（省略者使用預設值）。範本載入失敗時只會略過該範本，不影響其他功能。
 
-## 4. 程式結構
+## 4. 規則範本產生器（獨立專案）
+
+規則範本產生器是**另一個獨立的 repo**（`hsr-rule-template-generator`），用圖形介面產生範本檔與更新後的索引檔，不必手寫 JSON。它**不保存任何資料副本**，而是在瀏覽器中直接從本專案的 GitHub Pages 讀取 `data/`（角色、屬性與命途、現有範本、索引）與 `icons/`。因此：
+
+- 你在本專案更新 `characters.json`、`elements_and_paths.json`、新增範本或調整索引並部署後，產生器重新整理就會取得最新內容，不需要同步。
+- 本專案的 GitHub Pages 必須是公開的（GitHub Pages 預設允許跨網站讀取檔案）。
+- 產生器產出的範本檔與索引檔仍需由你放回**本專案**的 `data/rule_templates/` 與 `data/rule_template_index.json`（靜態網頁無法直接寫入 repo）。
+- 若日後修改範本檔格式或 `rules` 欄位，需同步更新產生器的 `js/ui.js`、`js/data.js`、`js/storage.js`；若想讓產生器沿用新的外觀，重新複製本專案的 `css/style.css` 即可。詳見產生器 repo 的 README。
+
+## 5. 程式結構
 
 ```text
 index.html                    進入點與所有覆蓋頁、模板
@@ -314,6 +323,7 @@ css/style.css                 樣式與響應式排版
 js/
 ├── app.js       進入點：事件分派、點擊／拖曳、規則設定、帳號匯出入、分享
 ├── views.js     渲染層：主畫面與各覆蓋頁（含規則頁、README 頁）
+├── rules-editor.js 規則編輯共用邏輯：角色挑選視窗、規則頁按鈕操作
 ├── teams.js     編隊規則（純函式）：加入／移除／拖曳／規則檢查／隊伍排序
 ├── status.js    角色 icon 持有狀況的顯示規則（畫面與分享圖片共用）
 ├── filters.js   篩選與排序
@@ -327,7 +337,7 @@ js/
 
 網站內的「使用說明」以 `fetch('README.md')` 讀取並用 `markdown.js` 轉成 HTML。該轉換器只支援本文件用到的語法（標題、段落、清單、表格、引用、程式碼區塊、粗體、行內程式碼、連結、分隔線），新增其他語法時請一併擴充。
 
-## 5. localStorage 結構
+## 6. localStorage 結構
 
 單一 key：`hsr-tb:v1`（讀取失敗時原內容會備份到 `hsr-tb:v1:backup`）。
 
@@ -356,7 +366,7 @@ js/
 - 載入與匯入都會經過 `sanitizeAccount` 驗證。舊資料的 `allowDuplicate` 會轉成規則（`true` → `unlimited`，`false` → `maxUses: 1`）。
 - 因規則可事後修改，載入時**不再**對跨隊伍重複做去重（單隊內仍不可重複）；不符規則的隊伍由畫面警示呈現。
 
-## 6. 匯出入實作規則
+## 7. 匯出入實作規則
 
 - 匯出：`exportPayload(account)` 產生 `{ app, version, exportedAt, account }`，每個 UID 一份檔案，下載觸發錯開約 0.35 秒以避免瀏覽器阻擋。
 - 解析：`parseImportRecords(text)` 接受 `{ account }`、`{ accounts: [] }` 與裸帳號物件，回傳 `{ account, exportedAt(毫秒), hasRoster }`；`exportedAt` 缺少或無效視為 0。
@@ -366,7 +376,7 @@ js/
 - 每個會覆蓋既有帳號的 UID 各自跳出確認視窗，取消只略過該 UID。兩種匯入都不改動 `activeUid`。
 - 匯入視窗（貼上文字＋選擇多個檔案）的內容會整合為 `[{ name, text }]` 後交給同一套流程處理。
 
-## 7. 編隊與規則細節
+## 8. 編隊與規則細節
 
 - **規則檢查**（`teams.js`）：
   - 「每角色 1 次」（`maxUses ≤ 1` 且非不限次數）稱為 *exclusive*：點擊／拖曳加入時，會自動從其他隊伍移出。
