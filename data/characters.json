@@ -95,6 +95,7 @@
   { "id": 94, "name": "星神★阿哈", "icon": "characters/星神★阿哈.png", "path": "歡愉", "element": "量子", "rarity": 5 },
   { "id": 95, "name": "耀嘉音", "icon": "characters/耀嘉音.png", "path": "同諧", "element": "量子", "rarity": 5 },
   { "id": 96, "name": "艾蓮", "icon": "characters/艾蓮.png", "path": "毀滅", "element": "冰", "rarity": 5 },
-  { "id": 97, "name": "流螢・末光", "icon": "characters/流螢・末光.png", "path": "終末", "element": "火", "rarity": 5 },
-  { "id": 98, "name": "失鄉客", "icon": "characters/失鄉客.png", "path": "同諧", "element": "物理", "rarity": 5 }
+  { "id": 97, "name": "開拓者・終末", "icon": "characters/開拓者・終末.png", "path": "終末", "element": "風", "rarity": 5 },
+  { "id": 98, "name": "流螢・末光", "icon": "characters/流螢・末光.png", "path": "終末", "element": "火", "rarity": 5 },
+  { "id": 99, "name": "失鄉客", "icon": "characters/失鄉客.png", "path": "同諧", "element": "物理", "rarity": 5 }
 ]
