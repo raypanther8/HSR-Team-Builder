@@ -1,0 +1,12 @@
+{
+  "name": "我見奇旅 V5.0",
+  "description": "崩鐵5.0的我見奇旅規則",
+  "rules": {
+    "maxUses": 2,
+    "unlimited": false,
+    "bannedElements": ["imaginary"],
+    "bannedPaths": ["hunt"],
+    "trial": [72, 50, 58],
+    "exempt": [84, 51, 85, 60]
+  }
+}
