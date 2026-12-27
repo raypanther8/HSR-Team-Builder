@@ -6,7 +6,7 @@
     "unlimited": false,
     "bannedElements": ["imaginary"],
     "bannedPaths": ["hunt"],
-    "trial": [72, 50, 58],
+    "trial": [72, 50, 58, 73],
     "exempt": [84, 51, 85, 60]
   }
 }
