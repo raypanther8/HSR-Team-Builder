@@ -1,14 +1,14 @@
-// 將隊伍組合繪製成 PNG 圖片（Canvas 2D），並產生可複製的文字。圖檔與網站同源（icons/），畫布不會被汙染。
+// 將陣容繪製成 PNG 圖片（Canvas 2D），並產生可複製的文字。圖檔與網站同源（icons/），畫布不會被汙染。
 import { D, getChar, iconUrl } from './data.js';
 import { ownedLevel } from './state.js';
-import { charStatus } from './status.js';
+import { charStatus, usedCharacters } from './status.js';
 import { ruleLabel } from './teams.js';
 
 const FONT = '"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif';
 const SW = 112, SH = 134, GAP = 12, PAD = 20, NAME_H = 40;   // 槽位：矩形，整張圖片（圖標疊加其上）
 const CARD_W = PAD * 2 + SW * 4 + GAP * 3;                              // 524
 const CARD_H = PAD + NAME_H + SH + PAD;                                 // 214
-const OUT = 40, COL_GAP = 24, ROW_GAP = 20, HEAD_H = 120;
+const OUT = 40, COL_GAP = 24, ROW_GAP = 20, HEAD_H = 120, BANNER_H = 44, SEC_GAP = 24;
 const GOLD = 'rgba(230,198,127,.55)';
 
 const cache = new Map();
@@ -116,16 +116,29 @@ function drawSlot(ctx, x, y, id, im) {
   ctx.fillText(st.text, x + SW - 5 - w / 2, y + SH - 5 - h / 2 + 1);
 }
 
-/** 回傳 PNG Blob。set：{ name, rules, teams: [{ name, slots }] } */
-export async function buildShareImage(set) {
+/** 回傳 PNG Blob。part：'chars'＝第一區塊（用到的角色）｜'teams'＝第二區塊（配隊）｜'all'＝整個頁面內容 */
+export async function buildShareImage(set, part = 'all') {
   const teams = set.teams;
-  const cols = teams.length > 1 ? 2 : 1;
-  const rows = Math.ceil(teams.length / cols);
+  const showChars = part !== 'teams', showTeams = part !== 'chars';
+  const cols = showChars || teams.length > 1 ? 2 : 1;
   const W = OUT * 2 + cols * CARD_W + (cols - 1) * COL_GAP;
-  const H = HEAD_H + rows * CARD_H + (rows - 1) * ROW_GAP + OUT;
+
+  // 版面：標題 → ①用到的角色（頂端橫幅附數量）→ ②配隊
+  const charIds = showChars ? usedCharacters(set) : [];
+  const perRow = Math.max(1, Math.floor((W - OUT * 2 - PAD * 2 + GAP) / (SW + GAP)));
+  const charRows = Math.max(1, Math.ceil(charIds.length / perRow));
+  const charsH = BANNER_H + PAD + charRows * SH + (charRows - 1) * GAP + PAD;
+  const teamRows = Math.ceil(teams.length / cols);
+  const teamsH = teamRows * CARD_H + Math.max(0, teamRows - 1) * ROW_GAP;
+  let y = HEAD_H;
+  const charsY = y;
+  if (showChars) y += charsH + (showTeams ? SEC_GAP : 0);
+  const teamsY = y;
+  if (showTeams) y += teamsH;
+  const H = y + OUT;
   const scale = Math.min(2, Math.sqrt(14e6 / (W * H))); // 控制總像素，避免超過瀏覽器畫布上限
 
-  const ids = [...new Set(teams.flatMap((t) => t.slots).filter((v) => v != null))];
+  const ids = [...new Set([...charIds, ...(showTeams ? teams.flatMap((t) => t.slots) : [])].filter((v) => v != null))];
   const imgs = new Map();
   await Promise.all(ids.map(async (id) => {
     const ch = getChar(id);
@@ -144,39 +157,73 @@ export async function buildShareImage(set) {
   ctx.scale(scale, scale);
   background(ctx, W, H);
 
+  // 標題
+  const info = [ruleLabel(set.rules)];
+  if (showChars) info.push(`用到的角色 ${charIds.length} 名`);
+  if (showTeams) info.push(`${teams.length} 支隊伍`);
   ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
   ctx.fillStyle = '#eaedf7'; ctx.font = `700 40px ${FONT}`;
   ctx.fillText(fit(ctx, set.name, W - OUT * 2), OUT, 68);
   ctx.fillStyle = '#e6c67f'; ctx.font = `400 20px ${FONT}`;
-  ctx.fillText(fit(ctx, `${ruleLabel(set.rules)} ・ ${teams.length} 支隊伍`, W - OUT * 2 - 240), OUT, 102);
+  ctx.fillText(fit(ctx, info.join(' ・ '), W - OUT * 2 - 240), OUT, 102);
   ctx.textAlign = 'right'; ctx.fillStyle = '#9ba8c8'; ctx.font = `400 16px ${FONT}`;
   ctx.fillText('星鐵編隊器 HSR Team Builder', W - OUT, 102);
   ctx.fillText('右下角數字為星魂，「無」代表未持有，紅底「試用」為試用角色', W - OUT, 76);
 
-  teams.forEach((t, i) => {
-    const x = OUT + (i % cols) * (CARD_W + COL_GAP);
-    const y = HEAD_H + Math.floor(i / cols) * (CARD_H + ROW_GAP);
-    ctx.fillStyle = 'rgba(14,28,66,.92)'; rr(ctx, x, y, CARD_W, CARD_H, 14); ctx.fill();
-    ctx.strokeStyle = GOLD; ctx.lineWidth = 2; ctx.stroke();
-    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-    ctx.fillStyle = '#eaedf7'; ctx.font = `500 24px ${FONT}`;
-    ctx.fillText(fit(ctx, t.name, CARD_W - PAD * 2), x + PAD, y + PAD + 26);
-    t.slots.forEach((id, k) => drawSlot(ctx, x + PAD + k * (SW + GAP), y + PAD + NAME_H, id, imgs.get(id) ?? {}));
-  });
+  // ① 用到的角色
+  if (showChars) {
+    const pw = W - OUT * 2;
+    ctx.save();
+    rr(ctx, OUT, charsY, pw, charsH, 14); ctx.clip();
+    ctx.fillStyle = 'rgba(14,28,66,.92)'; ctx.fillRect(OUT, charsY, pw, charsH);
+    ctx.fillStyle = '#000'; ctx.fillRect(OUT, charsY, pw, BANNER_H);        // 頂端橫幅
+    ctx.restore();
+    ctx.strokeStyle = GOLD; ctx.lineWidth = 2; rr(ctx, OUT, charsY, pw, charsH, 14); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(OUT, charsY + BANNER_H); ctx.lineTo(OUT + pw, charsY + BANNER_H); ctx.stroke();
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'left'; ctx.fillStyle = '#e6c67f'; ctx.font = `500 22px ${FONT}`;
+    ctx.fillText('用到的角色', OUT + PAD, charsY + BANNER_H / 2 + 1);
+    ctx.textAlign = 'right'; ctx.fillStyle = '#fff'; ctx.font = `700 20px ${FONT}`;
+    ctx.fillText(`${charIds.length} 名`, OUT + pw - PAD, charsY + BANNER_H / 2 + 1);
+    if (!charIds.length) {
+      ctx.textAlign = 'center'; ctx.fillStyle = '#9ba8c8'; ctx.font = `400 18px ${FONT}`;
+      ctx.fillText('尚未使用任何角色', OUT + pw / 2, charsY + BANNER_H + PAD + SH / 2);
+    }
+    charIds.forEach((id, i) => {
+      drawSlot(ctx, OUT + PAD + (i % perRow) * (SW + GAP), charsY + BANNER_H + PAD + Math.floor(i / perRow) * (SH + GAP), id, imgs.get(id) ?? {});
+    });
+  }
+
+  // ② 配隊
+  if (showTeams) {
+    teams.forEach((t, i) => {
+      const x = OUT + (i % cols) * (CARD_W + COL_GAP);
+      const ty = teamsY + Math.floor(i / cols) * (CARD_H + ROW_GAP);
+      ctx.fillStyle = 'rgba(14,28,66,.92)'; rr(ctx, x, ty, CARD_W, CARD_H, 14); ctx.fill();
+      ctx.strokeStyle = GOLD; ctx.lineWidth = 2; ctx.stroke();
+      ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+      ctx.fillStyle = '#eaedf7'; ctx.font = `500 24px ${FONT}`;
+      ctx.fillText(fit(ctx, t.name, CARD_W - PAD * 2), x + PAD, ty + PAD + 26);
+      t.slots.forEach((id, k) => drawSlot(ctx, x + PAD + k * (SW + GAP), ty + PAD + NAME_H, id, imgs.get(id) ?? {}));
+    });
+  }
 
   return new Promise((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error('toBlob 失敗'))), 'image/png'));
 }
 
-/** 可複製的隊伍文字。第一行為【組合名稱】，之後每隊一行：
- *  隊伍名稱：角色名稱(E星魂／未持有／試用) 角色名稱(…) …
+/** 可複製的文字。第一行為【陣容名稱】，其後：
+ *  用到的角色（N 名）：角色名稱(E星魂／未持有／試用) …（part 為 chars 或 all）
+ *  隊伍名稱：角色名稱(…) …（每隊一行；part 為 teams 或 all）
  *  持有 → E0～E6；未持有但為試用角色 → 試用；其餘 → 未持有（持有且為試用角色時優先顯示星魂） */
-export function buildShareText(set) {
+export function buildShareText(set, part = 'all') {
   const token = (id) => {
     const ch = getChar(id);
     const lvl = ownedLevel(id);
     const label = lvl !== null ? `E${lvl}` : set.rules.trial.includes(id) ? '試用' : '未持有';
     return `${ch.name}(${label})`;
   };
-  const lines = set.teams.map((t) => `${t.name}：${t.slots.filter((v) => v != null).map(token).join(' ')}`);
-  return [`【${set.name}】`, ...lines].join('\n');
+  const lines = [`【${set.name}】`];
+  if (part !== 'teams') { const ids = usedCharacters(set); lines.push(`用到的角色（${ids.length} 名）：${ids.map(token).join(' ')}`); }
+  if (part !== 'chars') lines.push(...set.teams.map((t) => `${t.name}：${t.slots.filter((v) => v != null).map(token).join(' ')}`));
+  return lines.join('\n');
 }

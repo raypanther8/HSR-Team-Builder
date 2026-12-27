@@ -45,7 +45,7 @@ export const getChar = (id) => D.byId.get(Number(id)) ?? { id, name: 'N/A', icon
 
 // ───── 規則範本：data/rule_template_index.json 列出 data/rule_templates/ 內的檔名（靜態網站無法列舉資料夾），內建兩個基本範本 ─────
 const BUILTIN_TEMPLATES = [
-  { name: '不重複角色', description: '整個組合中，每個角色只能使用 1 次', rules: sanitizeRules({ maxUses: 1 }) },
+  { name: '不重複角色', description: '整個陣容中，每個角色只能使用 1 次', rules: sanitizeRules({ maxUses: 1 }) },
   { name: '可重複角色（不限次數）', description: '不同隊伍可使用相同角色（單隊內仍不可重複）', rules: sanitizeRules({ unlimited: true }) },
 ];
 

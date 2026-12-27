@@ -46,7 +46,7 @@ export function ruleLabel(rules) {
 /** 由角色池加入新角色前的檢查：禁用規則；有限次數（>1）已達上限 */
 function addError(set, id) {
   const ch = getChar(id);
-  if (isBanned(set, ch)) return `「${ch.name}」被此組合的禁用規則限制，無法加入`;
+  if (isBanned(set, ch)) return `「${ch.name}」被此陣容的禁用規則限制，無法加入`;
   if (!isExclusive(set) && !set.rules.unlimited && (usageCounts(set).get(id) ?? 0) >= set.rules.maxUses)
     return `「${ch.name}」已達使用上限（${set.rules.maxUses} 次）`;
   return null;
@@ -59,7 +59,7 @@ function others(set, team, id) {
   return out;
 }
 
-/** 點擊角色池：已在隊→移除；不在隊→加入空位（滿 4 人提示；禁用／達上限提示）；每角色 1 次的組合自動從他隊移出 */
+/** 點擊角色池：已在隊→移除；不在隊→加入空位（滿 4 人提示；禁用／達上限提示）；每角色 1 次的陣容自動從他隊移出 */
 export function clickCharacter(set, team, id) {
   const i = team.slots.indexOf(id);
   if (i >= 0) { team.slots[i] = null; return ok({ action: 'removed' }); }

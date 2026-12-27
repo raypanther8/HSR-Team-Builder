@@ -43,7 +43,7 @@ export function sanitizeRules(raw, legacyAllowDuplicate = false) {
 function sanitizeTeamSet(raw, i) {
   // 規則可事後修改，隊伍可能暫時不符規則（畫面以警示標示），因此載入時不做跨隊伍去重
   const teams = (Array.isArray(raw?.teams) ? raw.teams : []).map(sanitizeTeam);
-  return { id: str(raw?.id) || newId('ts'), name: str(raw?.name) || `組合 ${i + 1}`, rules: sanitizeRules(raw?.rules, raw?.allowDuplicate), teams };
+  return { id: str(raw?.id) || newId('ts'), name: str(raw?.name) || `陣容 ${i + 1}`, rules: sanitizeRules(raw?.rules, raw?.allowDuplicate), teams };
 }
 
 /** 驗證持有狀況：{ 角色id: 星魂0~6 }；角色 id 即使已不在 characters.json 也保留 */
@@ -71,7 +71,7 @@ export function sanitizeAccount(raw) {
 export function createAccount({ uid, name, server }) {
   return sanitizeAccount({
     uid, name, server, roster: {},
-    teamSets: [{ id: newId('ts'), name: '預設組合', rules: defaultRules(), teams: [] }],
+    teamSets: [{ id: newId('ts'), name: '預設陣容', rules: defaultRules(), teams: [] }],
   });
 }
 

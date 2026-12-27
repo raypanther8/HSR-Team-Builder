@@ -104,7 +104,7 @@ textarea.field { resize: vertical; }
 }
 .topbar-actions { display: flex; gap: 10px; flex-wrap: wrap; min-width: 0; }
 .topbar-right { display: flex; align-items: center; gap: 14px; min-width: 0; }
-.teamset-info {                              /* 目前顯示的隊伍組合（純顯示，無外框） */
+.teamset-info {                              /* 目前顯示的陣容（純顯示，無外框） */
   display: grid; gap: 2px; min-width: 0; max-width: 16em; padding-right: 14px; text-align: right;
   border-right: 1px solid var(--gold-line);
 }
@@ -271,7 +271,7 @@ textarea.field { resize: vertical; }
 .roster-card.is-unowned .step-label { color: var(--muted); }   /* 未持有只暗化圖示，按鈕邏輯與持有時相同 */
 .roster-card.is-unowned .char-img { filter: brightness(.4) saturate(.5); }
 
-/* 管理隊伍組合 */
+/* 管理陣容 */
 .teamset-list { display: grid; gap: 12px; }
 .ts-row {
   display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 16px; padding: 12px 18px;
@@ -502,7 +502,7 @@ textarea.field { resize: vertical; }
 .fav-btn:hover .fav-circle { box-shadow: 0 0 8px rgba(255,255,255,.5); }
 .fav-btn:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; border-radius: 8px; }
 
-/* 組合規則設定頁 */
+/* 陣容規則設定頁 */
 .btn-rules { white-space: nowrap; padding: .45em 1.1em; font-size: .95rem; }
 .rules-form { display: grid; gap: 22px; max-width: 760px; margin: 0 auto; }
 .rule-sec h3 { margin-bottom: 8px; font-size: 1.05rem; font-weight: 500; color: var(--gold); }
@@ -665,3 +665,16 @@ select.field option { background: #0b1535; color: var(--text); }
 @media (max-width: 860px) {
   .rule-cols > .rule-panel:first-child::after { top: auto; left: 0; right: 0; bottom: -7px; width: auto; height: 1px; }
 }
+
+/* ═══════════ v5：篩選器星級圖示、檢視陣容兩區塊、分享視窗 ═══════════ */
+.stars { display: inline-flex; align-items: center; gap: 2px; }
+.opt-star { display: block; width: 16px; height: 16px; object-fit: contain; }
+.star-fb { font-size: 16px; line-height: 1; color: #f2b705; }
+/* 檢視陣容：①用到的角色（頂端橫幅附數量）②配隊 */
+.ov-block { margin-bottom: 18px; border: 1px solid var(--gold-line); border-radius: 12px; overflow: hidden; background: rgba(9, 18, 44, .6); }
+.ov-block-head { display: flex; align-items: center; justify-content: space-between; padding: 8px 16px; font-weight: 500; color: var(--gold); background: #000; border-bottom: 1px solid var(--gold-line); }
+.ov-block-head span:last-child { padding: 1px 10px; font-size: .9rem; color: #fff; background: rgba(255, 255, 255, .12); border-radius: 999px; }
+.ov-chars { display: grid; grid-template-columns: repeat(auto-fill, var(--cell)); gap: 10px; padding: 14px 16px; }
+.ov-chars .empty { grid-column: 1 / -1; }
+.share-preview.is-loading { opacity: .4; }
+.share-preview { min-height: 120px; }

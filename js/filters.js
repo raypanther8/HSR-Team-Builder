@@ -13,7 +13,7 @@ export function applyFilter(chars, f, ownedLevel) {
 }
 
 /** 顯示排序：（被禁用者排最後）→ 持有者在前 → 常用角色在前 → 星級高到低 → 屬性順序（elements_and_paths.json）→ 角色 id 倒序
- *  elementOrder：Map(屬性名稱 → 順序)；favs：常用角色 id 的 Set；banned(ch)：是否被目前組合規則禁用（僅主畫面角色列表使用） */
+ *  elementOrder：Map(屬性名稱 → 順序)；favs：常用角色 id 的 Set；banned(ch)：是否被目前陣容規則禁用（僅主畫面角色列表使用） */
 export function sortChars(chars, ownedLevel, elementOrder, favs = new Set(), banned = () => false) {
   const rank = (c) => (elementOrder.has(c.element) ? elementOrder.get(c.element) : Infinity);
   return [...chars].sort((a, b) => {

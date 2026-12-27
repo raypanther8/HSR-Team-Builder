@@ -16,14 +16,15 @@
   <header class="topbar">
     <nav class="topbar-actions" aria-label="功能">
       <button type="button" class="btn btn-nav" data-action="open-roster">管理持有狀況</button>
-      <button type="button" class="btn btn-nav" data-action="open-teamsets">管理隊伍組合</button>
-      <button type="button" class="btn btn-nav" data-action="open-overview">檢視該組合中的所有隊伍</button>
+      <button type="button" class="btn btn-nav" data-action="open-teamsets">管理陣容</button>
+      <button type="button" class="btn btn-nav" data-action="open-overview">檢視陣容</button>
+      <button type="button" class="btn btn-nav" data-action="open-share">分享</button>
     </nav>
 
     <div class="topbar-right">
-      <button type="button" class="btn btn-rules" data-action="open-rules" title="調整目前隊伍組合的規則">⚙ 組合規則設定</button>
+      <button type="button" class="btn btn-rules" data-action="open-rules" title="調整目前陣容的規則">⚙ 陣容規則設定</button>
       <div class="teamset-info" id="teamset-info">
-        <span class="teamset-label">目前隊伍組合</span>
+        <span class="teamset-label">目前陣容</span>
         <span class="teamset-name" id="cur-teamset-name">—</span>
       </div>
       <button type="button" class="account-info" id="account-info" data-action="open-accounts" aria-label="管理帳號">
@@ -68,16 +69,16 @@
   </div>
 </section>
 
-<!-- 管理隊伍組合 -->
-<section class="overlay" id="ov-teamsets" hidden aria-label="管理隊伍組合">
+<!-- 管理陣容 -->
+<section class="overlay" id="ov-teamsets" hidden aria-label="管理陣容">
   <div class="overlay-frame">
     <header class="overlay-head">
       <button type="button" class="btn btn-back" data-action="back">‹ 返回</button>
-      <h2>管理隊伍組合</h2>
+      <h2>管理陣容</h2>
     </header>
     <div class="overlay-body">
       <div id="teamset-list" class="teamset-list"></div>
-      <button type="button" class="team-add" id="btn-add-teamset">＋ 建立新隊伍組合</button>
+      <button type="button" class="team-add" id="btn-add-teamset">＋ 建立新陣容</button>
     </div>
   </div>
 </section>
@@ -128,32 +129,35 @@
   </div>
 </section>
 
-<!-- 檢視全編隊（唯讀；隱藏角色池） -->
-<section class="overlay" id="ov-overview" hidden aria-label="檢視全編隊">
+<!-- 檢視陣容（唯讀；隱藏角色池） -->
+<section class="overlay" id="ov-overview" hidden aria-label="檢視陣容">
   <div class="overlay-frame">
     <header class="overlay-head">
       <button type="button" class="btn btn-back" data-action="back">‹ 返回</button>
       <h2 id="overview-title">全部隊伍</h2>
-      <button type="button" class="btn btn-gold head-action" id="btn-share">分享圖片</button>
     </header>
     <div class="overlay-body">
       <p id="overview-sub" class="overview-sub"></p>
+      <section class="ov-block" aria-label="用到的角色">
+        <header class="ov-block-head"><span>用到的角色</span><span id="ov-chars-count"></span></header>
+        <div id="ov-chars" class="ov-chars"></div>
+      </section>
       <div id="overview-grid" class="overview-grid"></div>
     </div>
   </div>
 </section>
 
-<!-- 組合規則設定 -->
-<section class="overlay" id="ov-rules" hidden aria-label="組合規則設定">
+<!-- 陣容規則設定 -->
+<section class="overlay" id="ov-rules" hidden aria-label="陣容規則設定">
   <div class="overlay-frame">
     <header class="overlay-head">
       <button type="button" class="btn btn-back" data-action="back">‹ 返回</button>
-      <h2>組合規則設定</h2>
+      <h2>陣容規則設定</h2>
     </header>
     <div class="overlay-body rules-body">
       <div class="rules-form">
         <section class="rule-panel rule-top">
-          <label class="rule-field"><span>組合名稱</span>
+          <label class="rule-field"><span>陣容名稱</span>
             <input type="text" id="rule-name" class="field" maxlength="40" autocomplete="off">
           </label>
           <label class="rule-field"><span>選擇範本（選擇後立即套用）</span>
@@ -283,11 +287,11 @@
 </template>
 
 <template id="tpl-teamset">
-  <article class="ts-row" tabindex="0" aria-label="點擊啟用此組合">
+  <article class="ts-row" tabindex="0" aria-label="點擊啟用此陣容">
     <div class="ts-main">
       <div class="ts-title">
         <h3 class="ts-name"></h3>
-        <span class="badge-active ts-state" hidden>組合啟用中</span>
+        <span class="badge-active ts-state" hidden>陣容啟用中</span>
         <span class="ts-avatars"></span>
       </div>
       <span class="badge ts-rule"></span>

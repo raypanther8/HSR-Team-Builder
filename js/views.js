@@ -2,7 +2,7 @@
 import { S, activeAccount, activeTeamSet, selectedTeam, ownedLevel } from './state.js';
 import { D, getChar, iconUrl } from './data.js';
 import { applyFilter, sortChars } from './filters.js';
-import { charStatus } from './status.js';
+import { charStatus, usedCharacters } from './status.js';
 import { isExclusive, isBanned, usageCounts, violation, ruleLabel } from './teams.js';
 import { mdToHtml } from './markdown.js';
 import { $, $$, el } from './dom.js';
@@ -94,12 +94,12 @@ function warnBadge(kind) {
 
 /** 篩選 + 排序（持有優先 → 常用角色優先 → 星級高到低 → 屬性順序 → 角色 id 倒序） */
 const visibleChars = (filter, { bannedLast = false } = {}) => {
-  const set = bannedLast ? activeTeamSet() : null; // 僅主畫面角色列表：被目前組合禁用的角色排最後（優先級最高）
+  const set = bannedLast ? activeTeamSet() : null; // 僅主畫面角色列表：被目前陣容禁用的角色排最後（優先級最高）
   return sortChars(applyFilter(D.chars, filter, ownedLevel), ownedLevel, new Map(D.elements.map((e, i) => [e.name, i])),
     new Set(activeAccount()?.favorites ?? []), (ch) => !!set && isBanned(set, ch));
 };
 
-/** 隊伍槽位（主畫面、全編隊頁、詳細資訊頁共用）：整張圖片，左上屬性、左下命途、右下持有狀況（黑底白字；試用為紅底白字），
+/** 隊伍槽位（主畫面、檢視陣容頁、詳細資訊頁共用）：整張圖片，左上屬性、左下命途、右下持有狀況（黑底白字；試用為紅底白字），
  *  右上為警示圖標（不符規則時顯示，其餘為預留空間）。counts 可傳入以避免重複計算 */
 export function fillSlot(slot, id, drag = false, counts = null) {
   slot.className = 'slot';
@@ -133,16 +133,16 @@ export function renderHeader() {
   const a = activeAccount();
   $('#acc-name').textContent = a?.name || '尚未建立帳號';
   $('#acc-meta').textContent = a ? `UID ${a.uid} | ${a.server || '—'}` : 'UID — | —';
-  const set = activeTeamSet(); // 目前顯示的隊伍組合
-  $('#cur-teamset-name').textContent = set ? set.name : '尚未啟用組合';
-  $('#teamset-info').title = set ? `目前顯示的隊伍組合：${set.name}（${ruleLabel(set.rules)}）` : '尚未啟用任何隊伍組合';
+  const set = activeTeamSet(); // 目前顯示的陣容
+  $('#cur-teamset-name').textContent = set ? set.name : '尚未啟用陣容';
+  $('#teamset-info').title = set ? `目前顯示的陣容：${set.name}（${ruleLabel(set.rules)}）` : '尚未啟用任何陣容';
 }
 
 export function renderPool() {
   const list = visibleChars(S.ui.filter, { bannedLast: true });
   const set = activeTeamSet();
   const counts = set ? usageCounts(set) : null;
-  // 每角色 1 次的組合：任何隊伍中的角色都標示為「已加入」；其他規則：僅標示目前選取隊伍中的角色
+  // 每角色 1 次的陣容：任何隊伍中的角色都標示為「已加入」；其他規則：僅標示目前選取隊伍中的角色
   const marked = !set ? [] : isExclusive(set) ? set.teams : [selectedTeam()].filter(Boolean);
   const inTeam = new Set(marked.flatMap((t) => t.slots).filter((v) => v != null));
   const favs = new Set(activeAccount()?.favorites ?? []);
@@ -169,7 +169,7 @@ export function renderTeams() {
   const set = activeTeamSet();
   const box = $('#team-list');
   if (!set) {
-    box.replaceChildren(el('p', { class: 'empty', textContent: '尚未啟用任何隊伍組合，請先到「管理隊伍組合」建立或啟用。' }));
+    box.replaceChildren(el('p', { class: 'empty', textContent: '尚未啟用任何陣容，請先到「管理陣容」建立或啟用。' }));
     return;
   }
   const drag = canDrag();
@@ -201,15 +201,24 @@ function iconImg(it) {
   return img;
 }
 
-/** 收合時的標題：標籤文字 + 已選項目的 icon（最多 4 個）；無 icon 或超過 4 項時補上數量 */
+function starIcons(n, label) { // 星級以 icons/UI/star.png 重複 n 次表示；缺圖時退回文字 ★
+  const wrap = el('span', { class: 'stars', title: label });
+  wrap.setAttribute('role', 'img');
+  wrap.setAttribute('aria-label', label);
+  for (let i = 0; i < n; i++) {
+    const img = el('img', { class: 'opt-star', alt: '', draggable: false });
+    img.addEventListener('error', () => img.replaceWith(el('span', { class: 'star-fb', textContent: '★' })), { once: true });
+    img.src = iconUrl('UI/star.png');
+    wrap.append(img);
+  }
+  return wrap;
+}
+
+/** 收合時的標題：標籤文字＋已選條件數量，例如「屬性 (3)」 */
 function updateSummary(box, filter, key, items) {
-  const picked = items.filter((it) => filter[key].has(it.value ?? it.name));
-  const sum = el('span', { class: 'ms-sum' }, box.dataset.label);
-  const withIcon = picked.filter((it) => it.icon);
-  withIcon.slice(0, 4).forEach((it) => sum.append(iconImg(it)));
-  if (picked.length && (picked.length > 4 || !withIcon.length)) sum.append(` (${picked.length})`);
-  $('summary', box).replaceChildren(sum);
-  box.classList.toggle('has-value', picked.length > 0);
+  const n = items.filter((it) => filter[key].has(it.value ?? it.name)).length;
+  $('summary', box).replaceChildren(el('span', { class: 'ms-sum', textContent: box.dataset.label + (n ? ` (${n})` : '') }));
+  box.classList.toggle('has-value', n > 0);
 }
 
 export function buildFilterBar(host, filter, onChange, { owned = true } = {}) {
@@ -217,7 +226,7 @@ export function buildFilterBar(host, filter, onChange, { owned = true } = {}) {
   text.setAttribute('aria-label', '文字搜尋');
   text.addEventListener('input', () => { filter.text = text.value; onChange(); });
   const rarityItems = [...new Set(D.chars.map((c) => c.rarity).filter((r) => r > 0))].sort((a, b) => b - a)
-    .map((r) => ({ name: `${r} 星`, value: r })); // 選項由 characters.json 的 rarity 自動產生
+    .map((r) => ({ name: `${r} 星`, value: r, stars: r })); // 選項由 characters.json 的 rarity 自動產生
   const groups = [['命途', D.paths, 'paths'], ['屬性', D.elements, 'elements'], ['星級', rarityItems, 'rarities'], ...(owned ? [['持有狀況', OWNED_ITEMS, 'owned']] : [])];
   const boxes = groups.map(([label, items, key]) => {
     const box = el('details', { class: 'ms', dataset: { label } }, el('summary'), el('div', { class: 'ms-menu' }));
@@ -229,9 +238,9 @@ export function buildFilterBar(host, filter, onChange, { owned = true } = {}) {
         updateSummary(box, filter, key, items);
         onChange();
       });
-      const lab = el('label', {}, cb); // 勾選框 → icon → 文字
-      if (it.icon) lab.append(iconImg(it));
-      lab.append(el('span', { textContent: it.name }));
+      const lab = el('label', {}, cb); // 勾選框 → icon → 文字（星級改以星星圖示表示）
+      if (it.stars) lab.append(starIcons(it.stars, it.name));
+      else { if (it.icon) lab.append(iconImg(it)); lab.append(el('span', { textContent: it.name })); }
       return lab;
     }));
     box.addEventListener('toggle', () => { if (box.open) boxes.forEach((o) => { if (o !== box) o.open = false; }); }); // 同時只開一個選單
@@ -275,7 +284,7 @@ export function renderRoster() {
   $('#roster-grid').replaceChildren(frag);
 }
 
-// ───── 管理隊伍組合 ─────
+// ───── 管理陣容 ─────
 export function renderTeamSets() {
   const a = activeAccount();
   const frag = document.createDocumentFragment();
@@ -299,7 +308,7 @@ export function renderTeamSets() {
     n.setAttribute('aria-current', String(active));
     frag.append(n);
   }
-  if (!a.teamSets.length) frag.append(el('p', { class: 'empty', textContent: '尚無隊伍組合，請點擊下方按鈕建立。' }));
+  if (!a.teamSets.length) frag.append(el('p', { class: 'empty', textContent: '尚無陣容，請點擊下方按鈕建立。' }));
   $('#teamset-list').replaceChildren(frag);
 }
 
@@ -345,17 +354,23 @@ export function renderDetail() {
   return true;
 }
 
-// ───── 檢視全編隊 ─────
+// ───── 檢視陣容 ─────
 export const overviewSet = () => activeAccount()?.teamSets.find((t) => t.id === S.ui.overviewSetId) ?? null;
 
-/** 回傳 false 表示找不到組合 */
+/** 回傳 false 表示找不到陣容。由上而下：①用到的角色（含持有狀況）②配隊 */
 export function renderOverview() {
   const set = overviewSet();
   if (!set) return false;
   const counts = usageCounts(set);
-  $('#overview-title').textContent = `${set.name}・全部隊伍`;
+  $('#overview-title').textContent = `${set.name}・陣容`;
   $('#overview-sub').textContent = `${ruleLabel(set.rules)} ・ ${set.teams.length} 支隊伍 ・ 右下角數字為星魂，「無」代表未持有，紅底「試用」為試用角色`;
-  $('#btn-share').disabled = !set.teams.length;
+
+  const ids = usedCharacters(set);
+  $('#ov-chars-count').textContent = `${ids.length} 名`;
+  $('#ov-chars').replaceChildren(...(ids.length
+    ? ids.map((id) => { const s = el('div', { class: 'slot' }); fillSlot(s, id, false, counts); return s; })
+    : [el('p', { class: 'empty', textContent: '尚未使用任何角色。' })]));
+
   const frag = document.createDocumentFragment();
   for (const t of set.teams) {
     const card = el('article', { class: 'team ov-team' },
@@ -364,11 +379,11 @@ export function renderOverview() {
     if (t.note.trim()) card.append(el('p', { class: 'ov-note', textContent: t.note }));
     frag.append(card);
   }
-  if (!set.teams.length) frag.append(el('p', { class: 'empty', textContent: '此組合尚無隊伍。' }));
+  if (!set.teams.length) frag.append(el('p', { class: 'empty', textContent: '此陣容尚無隊伍。' }));
   $('#overview-grid').replaceChildren(frag);
 }
 
-// ───── 組合規則設定（編輯草稿 S.ui.rulesDraft，按「儲存並套用」才寫回） ─────
+// ───── 陣容規則設定（編輯草稿 S.ui.rulesDraft，按「儲存並套用」才寫回） ─────
 export const isRulesDirty = () => !!S.ui.rulesDraft && JSON.stringify(S.ui.rulesDraft) !== S.ui.rulesBase;
 export const updateRulesDirty = () => { $('#rules-dirty').hidden = !isRulesDirty(); };
 
