@@ -626,7 +626,8 @@ select.field option { background: #0b1535; color: var(--text); }
 
 /* ═══════════ v4：槽位與持有狀況頁改為疊加圖標；規則頁三大區塊版面 ═══════════ */
 /* 疊加在圖片上的圖標：左上屬性、左下命途 */
-.bar-ico.ov { position: absolute; z-index: 2; width: 26%; height: auto; aspect-ratio: 1; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .75)); }
+.bar-ico.ov { position: absolute; z-index: 2; width: 29%; height: auto; aspect-ratio: 1; padding: 2px; box-sizing: border-box; background: #000; border-radius: 6px; }   /* 無黑色橫條的 icon：屬性／命途圖標襯黑底 */
+.bar-el.is-fallback.ov { padding: 0; background: var(--el, #667); border-radius: 50%; }   /* 缺屬性圖檔時維持彩色圓形 */
 .ov-tl { left: 3px; top: 3px; }
 .ov-bl { left: 3px; bottom: 3px; }
 .bar-el.is-fallback.ov { font-size: calc(var(--cell) * .13); }

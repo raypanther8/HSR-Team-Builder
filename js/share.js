@@ -98,16 +98,14 @@ function drawSlot(ctx, x, y, id, im) {
   ctx.strokeStyle = GOLD; ctx.lineWidth = 2; rr(ctx, x, y, SW, SH, 10); ctx.stroke();
 
   // 疊加圖標：左上屬性、左下命途（無圖則留白）、右下持有狀況（黑底白字；試用紅底白字）
-  const ico = 28;
-  ctx.shadowColor = 'rgba(0,0,0,.75)'; ctx.shadowBlur = 3; ctx.shadowOffsetY = 1;
-  if (im.element) ctx.drawImage(im.element, x + 4, y + 4, ico, ico);
+  const ico = 26, box = ico + 6; // 黑底圓角方框襯在圖標後方（與畫面一致）
+  const backing = (bx, by) => { ctx.fillStyle = '#000'; rr(ctx, bx, by, box, box, 6); ctx.fill(); };
+  if (im.element) { backing(x + 3, y + 3); ctx.drawImage(im.element, x + 6, y + 6, ico, ico); }
   else if (ch.element) {
-    ctx.fillStyle = D.elByName.get(ch.element)?.color || '#667'; ctx.beginPath(); ctx.arc(x + 4 + ico / 2, y + 4 + ico / 2, ico / 2, 0, Math.PI * 2); ctx.fill();
-    ctx.shadowColor = 'transparent'; ctx.fillStyle = '#fff'; ctx.font = `700 15px ${FONT}`; ctx.fillText(ch.element.slice(0, 1), x + 4 + ico / 2, y + 5 + ico / 2);
+    ctx.fillStyle = D.elByName.get(ch.element)?.color || '#667'; ctx.beginPath(); ctx.arc(x + 3 + box / 2, y + 3 + box / 2, box / 2 - 1, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.font = `700 15px ${FONT}`; ctx.fillText(ch.element.slice(0, 1), x + 3 + box / 2, y + 4 + box / 2);
   }
-  ctx.shadowColor = 'rgba(0,0,0,.75)';
-  if (im.path) ctx.drawImage(im.path, x + 4, y + SH - 4 - ico, ico, ico);
-  ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+  if (im.path) { backing(x + 3, y + SH - 3 - box); ctx.drawImage(im.path, x + 6, y + SH - 6 - ico, ico, ico); } // 命途無圖則留白
   ctx.font = `700 15px ${FONT}`;
   const w = Math.max(24, ctx.measureText(st.text).width + 12), h = 22;
   ctx.fillStyle = st.cls === 'is-trial' ? '#d93a3a' : '#000';
