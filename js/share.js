@@ -201,7 +201,7 @@ export async function buildShareImage(set, part = 'all') {
       ctx.strokeStyle = GOLD; ctx.lineWidth = 2; ctx.stroke();
       ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
       ctx.fillStyle = '#eaedf7'; ctx.font = `500 24px ${FONT}`;
-      ctx.fillText(fit(ctx, t.name, CARD_W - PAD * 2), x + PAD, ty + PAD + 26);
+      ctx.fillText(fit(ctx, `${i + 1}. ${t.name}`, CARD_W - PAD * 2), x + PAD, ty + PAD + 26);
       t.slots.forEach((id, k) => drawSlot(ctx, x + PAD + k * (SW + GAP), ty + PAD + NAME_H, id, imgs.get(id) ?? {}));
     });
   }
@@ -211,7 +211,7 @@ export async function buildShareImage(set, part = 'all') {
 
 /** 可複製的文字。第一行為【陣容名稱】，其後：
  *  用到的角色（N 名）：角色名稱(E星魂／未持有／試用) …（part 為 chars 或 all）
- *  隊伍名稱：角色名稱(…) …（每隊一行；part 為 teams 或 all）
+ *  編號. 隊伍名稱：角色名稱(…) …（每隊一行，編號依顯示順序；part 為 teams 或 all）
  *  持有 → E0～E6；未持有但為試用角色 → 試用；其餘 → 未持有（持有且為試用角色時優先顯示星魂） */
 export function buildShareText(set, part = 'all') {
   const token = (id) => {
@@ -222,6 +222,6 @@ export function buildShareText(set, part = 'all') {
   };
   const lines = [`【${set.name}】`];
   if (part !== 'teams') { const ids = usedCharacters(set); lines.push(`用到的角色（${ids.length} 名）：${ids.map(token).join(' ')}`); }
-  if (part !== 'chars') lines.push(...set.teams.map((t) => `${t.name}：${t.slots.filter((v) => v != null).map(token).join(' ')}`));
+  if (part !== 'chars') lines.push(...set.teams.map((t, i) => `${i + 1}. ${t.name}：${t.slots.filter((v) => v != null).map(token).join(' ')}`));
   return lines.join('\n');
 }

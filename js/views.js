@@ -94,10 +94,15 @@ function warnBadge(kind) {
 
 /** 篩選 + 排序（持有優先 → 常用角色優先 → 星級高到低 → 屬性順序 → 角色 id 倒序） */
 const visibleChars = (filter, { bannedLast = false } = {}) => {
-  const set = bannedLast ? activeTeamSet() : null; // 僅主畫面角色列表：被目前陣容禁用的角色排最後（優先級最高）
-  return sortChars(applyFilter(D.chars, filter, ownedLevel), ownedLevel, new Map(D.elements.map((e, i) => [e.name, i])),
+  const set = bannedLast ? activeTeamSet() : null; // 僅主畫面角色列表：被目前陣容禁用的角色排最後（優先級最高）；試用角色排序上視為持有
+  const trial = new Set(set?.rules.trial ?? []);
+  const sortLevel = set ? (id) => ownedLevel(id) ?? (trial.has(id) ? 0 : null) : ownedLevel; // 篩選仍依實際持有狀況
+  return sortChars(applyFilter(D.chars, filter, ownedLevel), sortLevel, new Map(D.elements.map((e, i) => [e.name, i])),
     new Set(activeAccount()?.favorites ?? []), (ch) => !!set && isBanned(set, ch));
 };
+
+/** 隊伍標題：前方加上依顯示順序排列的編號 */
+const teamTitle = (i, name) => [el('span', { class: 'team-no', textContent: `${i + 1}.` }), ' ', name];
 
 /** 隊伍槽位（主畫面、檢視陣容頁、詳細資訊頁共用）：整張圖片，左上屬性、左下命途、右下持有狀況（黑底白字；試用為紅底白字），
  *  右上為警示圖標（不符規則時顯示，其餘為預留空間）。counts 可傳入以避免重複計算 */
@@ -152,6 +157,8 @@ export function renderPool() {
     const st = charStatus(ch.id, 'pool');
     const n = createCharCard(ch, { st, lit: st.lit });
     n.classList.toggle('in-team', inTeam.has(ch.id));
+    // 不可再放入隊伍（被禁用，或剩餘次數為 0）：圖片區淡化，上下黑色橫幅不受影響
+    n.classList.toggle('is-capped', !!set && (isBanned(set, ch) || (!set.rules.unlimited && (counts.get(ch.id) ?? 0) >= set.rules.maxUses)));
     n.draggable = drag;
     const banner = $('.char-top', n);
     if (favs.has(ch.id)) banner.append(el('span', { class: 'fav-badge', title: '常用角色', textContent: '★' })); // 左：常用角色
@@ -179,7 +186,7 @@ export function renderTeams() {
     const n = cloneTpl('#tpl-team');
     n.dataset.teamId = t.id;
     n.classList.toggle('is-selected', t.id === S.ui.selectedTeamId);
-    $('.team-name', n).textContent = t.name;
+    $('.team-name', n).replaceChildren(...teamTitle(i, t.name));
     $$('.slot', n).forEach((s, k) => fillSlot(s, t.slots[k], drag, counts));
     $('[data-action="team-up"]', n).disabled = i === 0;
     $('[data-action="team-down"]', n).disabled = i === set.teams.length - 1;
@@ -372,9 +379,9 @@ export function renderOverview() {
     : [el('p', { class: 'empty', textContent: '尚未使用任何角色。' })]));
 
   const frag = document.createDocumentFragment();
-  for (const t of set.teams) {
+  for (const [ti, t] of set.teams.entries()) {
     const card = el('article', { class: 'team ov-team' },
-      el('h3', { class: 'team-name', textContent: t.name }),
+      el('h3', { class: 'team-name' }, ...teamTitle(ti, t.name)),
       el('div', { class: 'team-slots' }, ...[0, 1, 2, 3].map((i) => { const s = el('div', { class: 'slot' }); fillSlot(s, t.slots[i], false, counts); return s; })));
     if (t.note.trim()) card.append(el('p', { class: 'ov-note', textContent: t.note }));
     frag.append(card);
