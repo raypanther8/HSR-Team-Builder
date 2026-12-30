@@ -7,6 +7,7 @@ import * as V from './views.js';
 import { createFilter, applyFilter, sortChars } from './filters.js';
 import { charStatus } from './status.js';
 import { buildShareImage, buildShareText } from './share.js';
+import { createCombo } from './combo.js';
 import { $, $$, el, toast, modal, confirmModal, promptModal, fieldGroup } from './dom.js';
 
 const OVERLAYS = {
@@ -582,13 +583,16 @@ function bindEvents() {
   });
   $('#rule-max').addEventListener('change', () => V.renderRules());
   $('#rule-unlimited').addEventListener('change', (e) => { if (S.ui.rulesDraft) { S.ui.rulesDraft.rules.unlimited = e.target.checked; V.renderRules(); } });
-  $('#rule-template').addEventListener('change', (e) => { // 選擇範本即套用：規則與陣容名稱都改為範本內容（尚未儲存）
-    const t = D.templates[Number(e.target.value)];
-    if (!t || !S.ui.rulesDraft) return;
-    S.ui.rulesDraft.rules = clone(t.rules);
-    S.ui.rulesDraft.name = t.name;
-    V.renderRules();
-    toast('已套用範本');
+  createCombo($('#rule-template-combo'), { // 範本：下拉選擇或輸入文字搜尋；選擇即套用，規則與陣容名稱都改為範本內容（尚未儲存）
+    items: () => D.templates.map((t) => ({ label: t.name, title: t.description })),
+    onPick: (i) => {
+      const t = D.templates[i];
+      if (!t || !S.ui.rulesDraft) return;
+      S.ui.rulesDraft.rules = clone(t.rules);
+      S.ui.rulesDraft.name = t.name;
+      V.renderRules();
+      toast('已套用範本');
+    },
   });
 
   // 隊伍詳細資訊

@@ -683,3 +683,12 @@ select.field option { background: #0b1535; color: var(--text); }
 /* ───── v6：不可再放入隊伍的角色淡化、隊伍編號 ───── */
 .char.is-capped::after { content: ""; position: absolute; left: 0; right: 0; top: 16%; height: 64%; background: rgba(255, 255, 255, .55); pointer-events: none; }   /* 只覆蓋圖片區，不蓋住上下黑色橫幅 */
 .team-no { margin-right: .1em; font-weight: 700; color: var(--gold); }
+
+/* ───── v7：可輸入搜尋的範本下拉選單（combobox） ───── */
+.combo { position: relative; }
+.combo .field { padding-right: 2.4em; }
+.combo-btn { position: absolute; top: 0; right: 0; bottom: 0; width: 2.4em; padding: 0; color: var(--gold); background: none; border: 0; cursor: pointer; }
+.combo-list { position: absolute; z-index: 40; top: calc(100% + 4px); left: 0; right: 0; max-height: 260px; margin: 0; padding: 6px; overflow: auto; list-style: none; background: #0b1535; border: 1px solid var(--gold-line); border-radius: 8px; box-shadow: 0 10px 30px rgba(0, 0, 0, .6); }
+.combo-item { padding: 7px 10px; border-radius: 6px; cursor: pointer; }
+.combo-item:hover, .combo-item.is-active { background: rgba(255, 255, 255, .1); }
+.combo-empty { padding: 8px 10px; color: var(--muted); }

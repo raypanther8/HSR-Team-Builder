@@ -160,9 +160,13 @@
           <label class="rule-field"><span>陣容名稱</span>
             <input type="text" id="rule-name" class="field" maxlength="40" autocomplete="off">
           </label>
-          <label class="rule-field"><span>選擇範本（選擇後立即套用）</span>
-            <select id="rule-template" class="field" aria-label="規則範本"></select>
-          </label>
+          <div class="rule-field"><label for="rule-template">選擇範本（選擇後立即套用）</label>
+            <div class="combo" id="rule-template-combo">
+              <input type="text" id="rule-template" class="field" placeholder="選擇範本…（可輸入文字搜尋）" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="rule-template-list">
+              <button type="button" class="combo-btn" tabindex="-1" aria-label="展開範本清單">▾</button>
+              <ul class="combo-list" id="rule-template-list" role="listbox" hidden></ul>
+            </div>
+          </div>
         </section>
         <div class="rule-cols">
           <div class="rule-panel">

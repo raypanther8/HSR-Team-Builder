@@ -435,8 +435,7 @@ export function renderRules() {
   toggleGrid('#rule-paths', D.paths, r.bannedPaths, 'bannedPaths');
   chipArea('#rule-trial', r.trial, 'trial');
   chipArea('#rule-exempt', r.exempt, 'exempt');
-  const sel = $('#rule-template');
-  sel.replaceChildren(el('option', { value: '', textContent: '選擇範本…' }), ...D.templates.map((t, i) => el('option', { value: String(i), textContent: t.name, title: t.description })));
+  $('#rule-template').value = ''; // 範本搜尋框（選擇範本後清空）
   updateRulesDirty();
 }
 
